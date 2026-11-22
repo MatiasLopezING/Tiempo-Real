@@ -1,3 +1,4 @@
+<<<<<<< Updated upstream
 /*
  * Sistemas de Tiempo Real - Practica 3 - Ejercicios 4 y 5
  * Planificacion Round Robin y FIFO sobre el conjunto de tareas del Ejercicio 1.
@@ -29,14 +30,17 @@
  *       prioridad y no gasta una pila extra.
  *
  *   Nada de esto toca la biblioteca.
+=======
+/* Ejercicio 5 - Planificación FIFO (4 tareas de igual prioridad, sin time slicing)
+ * ATmega328P @ 16 MHz, Arduino_FreeRTOS. Tick = 15 ms (WDT).
+ * PB0=A, PB1=B, PB2=C, PB3=D. PB4 = marcador de hiperperíodo (disparador del analizador).
+ * UART 9600 -> Virtual Terminal. 1 unidad de la Parte I = 4 ticks = 60 ms.
+>>>>>>> Stashed changes
  */
-
 #include <Arduino.h>
 #include <Arduino_FreeRTOS.h>
-#include <task.h>
-#include <util/delay_basic.h>
-#include <util/delay.h>
 
+<<<<<<< Updated upstream
 /* ---------------- parametros del experimento --------------------------- */
 
 /* 1 = Ejercicio 4 (Round Robin)   0 = Ejercicio 5 (FIFO, rafagas atomicas)
@@ -283,19 +287,68 @@ static void vPeriodica(void *pv)
     t->ejecutando = 0;
     registrar_dueno(TRAZA_OCIO, 0);   /* cierra la rafaga */
     taskEXIT_CRITICAL();
+=======
+#if configUSE_PREEMPTION != 1
+#error "configUSE_PREEMPTION debe ser 1"
+#endif
+#if configUSE_TIME_SLICING != 0
+#error "Ej.5: configUSE_TIME_SLICING debe ser 0 en FreeRTOSConfig.h"
+#endif
+#if configUSE_TICK_HOOK != 1
+#error "configUSE_TICK_HOOK debe ser 1 en FreeRTOSConfig.h"
+#endif
+>>>>>>> Stashed changes
 
-    const uint32_t fin = ahora();
+#define ESPERA_INICIAL_MS 3000             /* tiempo (simulado) para armar Capture; 0 = sin espera */
 
-    /* Inciso 4b: instante en que termina la PRIMERA rafaga, con las cuatro
-       tareas activadas simultaneamente en t = 0.                          */
-    if (t->fin1_ms == 0) t->fin1_ms = (uint16_t)fin;
+#define UNIT          4                    /* ticks por unidad de la Parte I */
+#define HP_TICKS      (24 * UNIT)          /* hiperperíodo = 96 ticks = 1,44 s */
+#define REPORT_TICKS  (4 * HP_TICKS)
+#define N_TAREAS      4
+#define PRIO_TAREAS   2
+#define PRIO_REPORTE  1
+#define STACK_TAREA   100
+#define STACK_REPORTE 160
+#define SYNC_BIT      _BV(PB4)
 
-    const uint16_t resp = (uint16_t)(fin - t->act_ms);
-    if (resp > t->resp_max) t->resp_max = resp;
-    t->pendiente = 0;
+typedef struct {
+  const char   *name;
+  uint8_t       mask;
+  uint8_t       C;               /* cómputo [ticks] */
+  uint16_t      T;               /* período = plazo [ticks] */
+  TaskHandle_t  h;
+  volatile uint8_t cpu;          /* ticks de CPU consumidos (tick hook) */
+  uint16_t      act, miss;
+  uint16_t      rmax, jmax;      /* [ticks] */
+} Tarea;
+
+static Tarea tareas[N_TAREAS] = {
+  { "A", _BV(PB0),  2 * UNIT, 12 * UNIT },
+  { "B", _BV(PB1),  2 * UNIT, 24 * UNIT },
+  { "C", _BV(PB2),  2 * UNIT,  6 * UNIT },
+  { "D", _BV(PB3),  1 * UNIT,  3 * UNIT },
+};
+
+/* Tick hook (ISR, interrupciones deshabilitadas):
+ *  - acredita el tick a la tarea que corría;
+ *  - genera el marcador PB4: alto durante 1 tick cada HP_TICKS (primer flanco en t = HP). */
+#ifdef __cplusplus
+extern "C"
+#endif
+void vApplicationTickHook(void)
+{
+  static uint8_t n = 0;
+  n++;
+  if (n == HP_TICKS) { n = 0; PORTB |= SYNC_BIT; }
+  else if (n == 1)   { PORTB &= ~SYNC_BIT; }
+
+  TaskHandle_t h = xTaskGetCurrentTaskHandle();
+  for (uint8_t i = 0; i < N_TAREAS; i++) {
+    if (tareas[i].h == h) { tareas[i].cpu++; return; }
   }
 }
 
+<<<<<<< Updated upstream
 /* ---------------- trabajo de fondo: la tarea Idle -----------------------
  * loop() lo ejecuta vApplicationIdleHook(), o sea la tarea Idle, que es la de
  * menor prioridad del sistema y solo corre cuando ninguna periodica esta
@@ -312,10 +365,18 @@ void loop()
   static uint8_t  linea    = N_TAREAS;   /* N_TAREAS = no hay reporte en curso */
   static uint8_t  tz       = 0;
   static uint8_t  pend_tick = 0;
+=======
+static void vTareaPeriodica(void *pv)
+{
+  Tarea *t = (Tarea *)pv;
+  TickType_t release = 0;
+>>>>>>> Stashed changes
 
-  quemar_cpu_ms(1);
-  despachar();
+  for (;;) {                                           /* se repite indefinidamente */
+    TickType_t start = xTaskGetTickCount();
+    uint8_t c0 = t->cpu;
 
+<<<<<<< Updated upstream
   /* Cronograma: se imprime una sola vez, cuando la traza se lleno. El tramo
      del evento tz termina en el instante del evento tz+1.                 */
   if (traza_n >= TRAZA_N && tz + 1 < TRAZA_N) {
@@ -361,14 +422,61 @@ void loop()
     Serial.print(F("--- t=")); Serial.println(ahora());
     pend_tick = 1;
     linea = 0;
+=======
+    taskENTER_CRITICAL(); PORTB |= t->mask;  taskEXIT_CRITICAL();
+    while ((uint8_t)(t->cpu - c0) < t->C) { }          /* espera activa: C ticks de CPU propia */
+    taskENTER_CRITICAL(); PORTB &= ~t->mask; taskEXIT_CRITICAL();
+
+    TickType_t end = xTaskGetTickCount();
+    uint16_t R = (uint16_t)(end - release);
+    uint16_t J = (uint16_t)(start - release);
+
+    taskENTER_CRITICAL();
+    t->act++;
+    if (R > t->T)    t->miss++;
+    if (R > t->rmax) t->rmax = R;
+    if (J > t->jmax) t->jmax = J;
+    taskEXIT_CRITICAL();
+
+    TickType_t prev = release;
+    release += t->T;
+    TickType_t d = (TickType_t)(release - xTaskGetTickCount());
+    if (d != 0 && d <= (TickType_t)(((TickType_t)-1) / 2)) {
+      vTaskDelayUntil(&prev, t->T);
+    } else {
+      taskYIELD();                                     /* trabajo atrasado: al final de la cola */
+    }
+>>>>>>> Stashed changes
   }
 }
 
-/* ---------------------------- arranque ---------------------------------- */
-void setup()
+static void vReporte(void *pv)
 {
+  (void)pv;
+  for (;;) {
+    vTaskDelay(REPORT_TICKS);
+    Serial.print(F("--- t=")); Serial.print(xTaskGetTickCount()); Serial.println(F(" ticks"));
+    for (uint8_t i = 0; i < N_TAREAS; i++) {
+      uint16_t a, m, r, j;
+      taskENTER_CRITICAL();
+      a = tareas[i].act; m = tareas[i].miss; r = tareas[i].rmax; j = tareas[i].jmax;
+      taskEXIT_CRITICAL();
+      Serial.print(tareas[i].name);
+      Serial.print(F(": act="));  Serial.print(a);
+      Serial.print(F(" miss="));  Serial.print(m);
+      Serial.print(F(" Rmax="));  Serial.print(r);
+      Serial.print(F(" Jmax="));  Serial.println(j);
+    }
+  }
+}
+
+void setup(void)
+{
+  DDRB  |= 0x1F;                 /* PB0..PB4 como salida */
+  PORTB &= ~0x1F;
   Serial.begin(9600);
 
+<<<<<<< Updated upstream
   DDRB  |=  MASCARA_PINES;
   PORTB &= (uint8_t)~MASCARA_PINES;
 
@@ -388,40 +496,36 @@ void setup()
   Serial.print(F(" cuantoPorTarea="));
   Serial.println((int)CUANTO_POR_TAREA);
 
+=======
+>>>>>>> Stashed changes
   for (uint8_t i = 0; i < N_TAREAS; i++) {
-    tareas[i].prox_ms = 0;        /* activacion simultanea en t = 0 */
-    BaseType_t ok = xTaskCreate(vPeriodica, tareas[i].nombre, PILA_PERIODICA,
-                                (void *)&tareas[i], PRIO_PERIODICAS,
-                                &tareas[i].h);
-    Serial.print(F("crear ")); Serial.print(tareas[i].nombre);
-    Serial.print(F(" -> "));   Serial.println((int)ok);
+    if (xTaskCreate(vTareaPeriodica, tareas[i].name, STACK_TAREA,
+                    &tareas[i], PRIO_TAREAS, &tareas[i].h) != pdPASS) {
+      Serial.println(F("ERR: sin heap")); for (;;) { }
+    }
+  }
+  if (xTaskCreate(vReporte, "REP", STACK_REPORTE, NULL, PRIO_REPORTE, NULL) != pdPASS) {
+    Serial.println(F("ERR: sin heap")); for (;;) { }
   }
 
-  Serial.print(F("RAM libre=")); Serial.println(ram_libre());
-  Serial.println(F("tarea activ perdidos Rmax jitter fin1"));
+  Serial.println(F("Listo. Armar Capture ahora..."));
+  Serial.flush();
+  delay(ESPERA_INICIAL_MS);      /* Timer0 (millis); el scheduler todavía no arrancó */
+
+  PORTB |= SYNC_BIT;             /* marcador en t = 0; el hook lo baja en el tick 1 */
+
+  #define BURN_MS 2000UL
+
+  /* Quema CPU 2 s con PC0 en alto (pin 23). El flanco de bajada marca el t = 0 del scheduler. */
+  Serial.println(F("Quemando CPU 2 s. Armar Capture ahora..."));
+  Serial.flush();
+  DDRC  |= _BV(PC0);
+  PORTC |= _BV(PC0);
+  uint32_t t0 = millis();                  /* Timer0; el scheduler todavía no arrancó */
+  while ((millis() - t0) < BURN_MS) { }    /* espera activa, sin delay() */
+  PORTC &= ~_BV(PC0);
+
+  vTaskStartScheduler();
 }
 
-/* ---------------- hooks de error de FreeRTOS ---------------------------
- * Los de la biblioteca son `weak` y solo parpadean un LED en un lazo
- * infinito, asi que un desborde de pila se ve como un cuelgue mudo.      */
-
-extern "C" void vApplicationStackOverflowHook(TaskHandle_t xTask,
-                                              char *pcTaskName)
-{
-  (void)xTask;
-  for (;;) {
-    Serial.print(F("*** PILA: "));
-    Serial.println(pcTaskName ? pcTaskName : "?");
-    Serial.flush();
-    _delay_ms(2000);
-  }
-}
-
-extern "C" void vApplicationMallocFailedHook(void)
-{
-  for (;;) {
-    Serial.println(F("*** HEAP AGOTADO"));
-    Serial.flush();
-    _delay_ms(2000);
-  }
-}
+void loop(void) { }
