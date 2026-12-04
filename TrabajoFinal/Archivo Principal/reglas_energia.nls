@@ -40,7 +40,7 @@ globals [
   ; --- Parametros del modelo de demanda y aires acondicionados ---
   ; (Si se exponen como sliders en la interfaz del .nlogox, comentar aqui la
   ;  variable correspondiente o sincronizarla antes de llamar a step-*)
-  cfg-escala-red            ; fraccion de la demanda CAMMESA cubierta por la red modelada (def: 0.55)
+  cfg-escala-red            ; fraccion de la demanda CAMMESA cubierta por la red modelada (def: 0.50)
   cfg-eq-aa-por-cliente     ; equipos de AA instalados por cliente en el escenario (def: 0.90)
   cfg-pot-unit-aa-kw        ; potencia electrica efectiva por AA encendido en kW (def: 1.15)
   cfg-eq-aa-ref             ; valor de calibracion de referencia (def: 0.90)
@@ -74,7 +74,7 @@ globals [
 ;   init-reglas-energia "../analisis/data/perfil_base_horario.csv" mt-subs
 to init-reglas-energia [ ruta-perfil-csv nodos-carga ]
   ; Parametros de demanda y AA
-  set cfg-escala-red 0.55
+  set cfg-escala-red 0.50
   set cfg-eq-aa-ref 0.90
   set cfg-pot-unit-aa-ref-kw 1.15
   set cfg-eq-aa-por-cliente cfg-eq-aa-ref
@@ -132,6 +132,7 @@ to iniciar-nodo-carga
   set timer-reposicion 0
   set ticks-post-reconexion 0
   set cant-cortes 0
+  if factor-aa <= 0 [ set factor-aa 1.0 ]
 end
 
 
@@ -196,7 +197,8 @@ to actualizar-demanda-nodo [ hora finde? T ]
     let f-on fraccion-aa-encendidos hora finde? T
 
     set demanda-base-mw (clientes * p-base-cli) / 1000
-    set aa-encendidos round (clientes * cfg-eq-aa-por-cliente * f-on)
+    let f-aa ifelse-value (factor-aa > 0) [ factor-aa ] [ 1.0 ]
+    set aa-encendidos round (clientes * cfg-eq-aa-por-cliente * f-aa * f-on)
     set demanda-aa-mw (aa-encendidos * cfg-pot-unit-aa-kw) / 1000
 
     let carga-bruta demanda-base-mw + demanda-aa-mw
