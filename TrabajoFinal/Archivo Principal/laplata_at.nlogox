@@ -6,6 +6,7 @@ __includes [ "reglas_energia.nls" ]
 breed [at-subs at-sub]          ; subestaciones AT/AT (transmision, sin clientes propios)
 breed [mt-subs mt-sub]          ; subestaciones AT/MT (tienen clientes y potencia)
 breed [trafos-bt trafo-bt]      ; nodos barriales MT/BT (grilla 6x6 del casco urbano)
+breed [hogares hogar]           ; agentes hogar (lotes de ~100 clientes con umbral propio)
 breed [junctions junction]      ; empalmes y derivaciones
 breed [boundaries boundary]     ; extremos libres: frontera del dato
 undirected-link-breed [power-lines power-line]
@@ -15,22 +16,24 @@ undirected-link-breed [mt-feeders mt-feeder]
 ; Van en turtles-own porque las usan trafos-bt, AT/MT y AT/AT agregadas.
 turtles-own [
   nid node-name utm-x utm-y
-  clientes pot-instalada factor-aa
+  clientes pot-instalada factor-aa mis-hogares
   estado demanda-base-mw demanda-aa-mw carga-actual-mw aa-encendidos
   factor-carga estres-termico timer-reposicion ticks-post-reconexion cant-cortes
 ]
 mt-subs-own [ acceso padre nodos-hijos ]
 at-subs-own [ nodos-hijos ]
 trafos-bt-own [ zona sub-padre row-idx col-idx ]
+hogares-own [ nodo-padre clientes-lote umbral-on histeresis aa-prendido? ]
 power-lines-own [length-m n-spans voltage-kv tipo circuits]
 
 globals [ metros-por-patch serie-temp dia-finde? ]
 
-; Sliders de la interfaz (se crean como widgets, no se declaran aca):
+; Sliders y switches de la interfaz (se crean como widgets, no se declaran aca):
 ;   escala             0.40 - 0.70  paso 0.01  valor 0.50
 ;   temperatura        15 - 45      paso 0.5   valor 36.5   (modo manual)
 ;   delta-temperatura  -2 - 6       paso 0.5   valor 0      (escenarios a futuro)
 ;   aa-por-cliente     0.3 - 1.5    paso 0.05  valor 0.90
+;   modo-agentes?      switch       true = hogares deciden, false = formula agregada
 
 to setup-ciudad
   cargar-red "ciudad"
@@ -61,6 +64,7 @@ to cargar-red [modo]
   ask mt-subs with [ any? nodos-hijos ] [ iniciar-nodo-carga ]
   preparar-at-subs
   sincronizar-sliders
+  crear-hogares
   set serie-temp []
   set dia-finde? false
   estilizar
@@ -136,6 +140,37 @@ end
 ; Nodos hoja de carga: los 36 barriales del casco + las AT/MT de afuera sin hijos.
 to-report nodos-hoja
   report (turtle-set trafos-bt (mt-subs with [ not any? nodos-hijos ]))
+end
+
+; Crea lotes de hogares (~100 clientes c/u) dentro de cada nodo hoja,
+; conservando exactamente la cantidad de clientes de cada nodo.
+to crear-hogares
+  ask turtles [ set mis-hogares no-turtles ]
+  foreach sort nodos-hoja [ padre-local ->
+    let cli-nodo [ clientes ] of padre-local
+    let n max (list 1 (round (cli-nodo / cfg-clientes-por-hogar)))
+    let base-cli floor (cli-nodo / n)
+    let resto (cli-nodo - base-cli * n)
+    let px [ xcor ] of padre-local
+    let py [ ycor ] of padre-local
+    let idx 0
+    while [ idx < n ] [
+      let cli-lote ifelse-value (idx < resto) [ base-cli + 1 ] [ base-cli ]
+      create-hogares 1 [
+        setxy px py
+        hide-turtle
+        set nodo-padre padre-local
+        set clientes-lote cli-lote
+        set umbral-on sortear-umbral-on
+        set histeresis sortear-histeresis
+        set aa-prendido? false
+      ]
+      set idx idx + 1
+    ]
+    ask padre-local [
+      set mis-hogares (hogares with [ nodo-padre = padre-local ])
+    ]
+  ]
 end
 
 ; "ciudad": encuadra las 9 AT/AT (+10% de margen); lo que cae afuera se oculta.
@@ -256,7 +291,9 @@ to go
   let hora ((floor (ticks * cfg-minutos-por-tick / 60)) mod 24)
   let T temperatura-ahora
 
-  step-red-simple nodos-hoja hora dia-finde? T
+  ifelse modo-agentes?
+    [ step-red-agentes nodos-hoja hogares hora dia-finde? T ]
+    [ step-red-simple nodos-hoja hora dia-finde? T ]
   ask mt-subs with [ any? nodos-hijos ] [ actualizar-subestacion-agregada nodos-hijos ]
   ask at-subs with [ any? nodos-hijos ] [ actualizar-subestacion-agregada nodos-hijos ]
   ; Si una AT/AT corto una AT/MT en este tick, propagar el corte a sus barriales en el mismo paso
@@ -355,8 +392,8 @@ end
 to resumen
   print "--- red cargada ---"
   print (word "nodos: " count turtles ", enlaces: " count links)
-  print (word "AT/AT: " count at-subs ", AT/MT: " count mt-subs ", barriales MT/BT: " count trafos-bt ", empalmes: " count junctions ", fronteras: " count boundaries)
-  print (word "clientes totales (nodos hoja): " sum [clientes] of nodos-hoja " | (AT/MT): " sum [clientes] of mt-subs)
+  print (word "AT/AT: " count at-subs ", AT/MT: " count mt-subs ", barriales MT/BT: " count trafos-bt ", hogares: " count hogares ", empalmes: " count junctions ", fronteras: " count boundaries)
+  print (word "clientes totales (hogares): " sum [clientes-lote] of hogares " | (nodos hoja): " sum [clientes] of nodos-hoja " | (AT/MT): " sum [clientes] of mt-subs)
   nw:set-context (turtle-set at-subs mt-subs junctions boundaries) power-lines
   let comps nw:weak-component-clusters
   print (word "componentes conexas: " length comps " | tamanos: " sort map [c -> count c] comps)
@@ -378,6 +415,7 @@ end]]></code>
     <slider x="10" step="0.5" y="255" max="45" width="160" display="temperatura" height="50" min="15" direction="Horizontal" default="36.5" variable="temperatura" units="C"></slider>
     <slider x="10" step="0.5" y="310" max="6" width="160" display="delta-temperatura" height="50" min="-2" direction="Horizontal" default="0.0" variable="delta-temperatura" units="C"></slider>
     <slider x="10" step="0.05" y="365" max="1.5" width="160" display="aa-por-cliente" height="50" min="0.3" direction="Horizontal" default="0.9" variable="aa-por-cliente"></slider>
+    <switch x="10" y="420" height="40" on="true" variable="modo-agentes?" width="160" display="modo-agentes?"></switch>
   </widgets>
   <info>## WHAT IS IT?
 

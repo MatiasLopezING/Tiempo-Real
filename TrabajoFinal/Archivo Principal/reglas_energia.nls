@@ -61,6 +61,11 @@ globals [
   cfg-reposicion-max-min    ; tiempo maximo de reposicion tras un corte en minutos (def: 180)
   cfg-factor-rebote         ; multiplicador transitorio de reconexion / cold load pickup (def: 1.20)
   cfg-duracion-rebote-min   ; duracion del pico de reconexion en minutos (def: 15)
+
+  ; --- Parametros del modelo de agentes hogar (umbral individual + histeresis) ---
+  cfg-clientes-por-hogar    ; clientes representados por cada agente hogar (def: 100)
+  cfg-histeresis-min        ; histeresis minima de apagado en C (def: 1.0)
+  cfg-histeresis-max        ; histeresis maxima de apagado en C (def: 2.0)
 ]
 
 
@@ -95,6 +100,11 @@ to init-reglas-energia [ ruta-perfil-csv nodos-carga ]
   set cfg-reposicion-max-min 180
   set cfg-factor-rebote 1.20
   set cfg-duracion-rebote-min 15
+
+  ; Parametros de agentes hogar
+  set cfg-clientes-por-hogar 100
+  set cfg-histeresis-min 1.0
+  set cfg-histeresis-max 2.0
 
   cargar-perfil-base ruta-perfil-csv
 
@@ -413,4 +423,94 @@ end
 
 to-report cortes-acumulados [ nodos ]
   report sum [ cant-cortes ] of nodos
+end
+
+
+; ============================================================================
+; 6. AGENTES HOGAR: UMBRAL INDIVIDUAL DE CONFORT + HISTERESIS
+; ============================================================================
+; Cada agente `hogar` representa un lote de clientes (`clientes-lote`, ~100)
+; colgado de un nodo de carga (`nodo-padre`).
+; Al crearse sortea un umbral individual `umbral-on` invirtiendo la curva
+; empirica de CAMMESA (22 C y 30.5 C) y una histeresis de apagado (1 a 2 C).
+; Si u >= cfg-f-sim-max (15% no simultaneo), recibe umbral 999 (no enciende).
+
+to-report sortear-umbral-on
+  let u random-float 1.0
+  if u >= cfg-f-sim-max [ report 999 ]
+  let p-base-ref base-por-cliente-kw 15 false
+  let pot-aa-ref (cfg-eq-aa-ref * cfg-pot-unit-aa-ref-kw)
+  if p-base-ref <= 0 [ report 999 ]
+  let k-target 1 + (u * pot-aa-ref) / p-base-ref
+  let y ln k-target
+  let y-kink (0.01132 * 8.5)
+  ifelse y <= y-kink
+    [ report 22 + (y / 0.01132) ]
+    [ report 30.5 + ((y - y-kink) / 0.04338) ]
+end
+
+to-report sortear-histeresis
+  report cfg-histeresis-min + random-float (max (list 0 (cfg-histeresis-max - cfg-histeresis-min)))
+end
+
+; Regla de decision individual de un agente hogar (contexto: hogar).
+to actualizar-hogar [ T ]
+  ifelse [ estado ] of nodo-padre = "cortado" [
+    set aa-prendido? false
+  ] [
+    ifelse aa-prendido? [
+      if T < (umbral-on - histeresis) [
+        set aa-prendido? false
+      ]
+    ] [
+      if T >= umbral-on [
+        set aa-prendido? true
+      ]
+    ]
+  ]
+end
+
+; Calcula la demanda de un nodo de carga agregando el estado real de sus
+; agentes hogar (`mis-hogares`), en lugar de usar la formula directa de AA.
+to actualizar-demanda-nodo-agentes [ hora finde? ]
+  ifelse estado = "cortado" [
+    set demanda-base-mw 0
+    set demanda-aa-mw 0
+    set aa-encendidos 0
+    set carga-actual-mw 0
+    set factor-carga 0
+  ] [
+    let p-base-cli base-por-cliente-kw hora finde?
+    set demanda-base-mw (clientes * p-base-cli) / 1000
+
+    let f-aa ifelse-value (factor-aa > 0) [ factor-aa ] [ 1.0 ]
+    let cli-con-aa sum [ clientes-lote ] of (mis-hogares with [ aa-prendido? ])
+    set aa-encendidos round (cli-con-aa * cfg-eq-aa-por-cliente * f-aa)
+    set demanda-aa-mw (aa-encendidos * cfg-pot-unit-aa-kw) / 1000
+
+    let carga-bruta demanda-base-mw + demanda-aa-mw
+
+    if ticks-post-reconexion > 0 [
+      set carga-bruta (carga-bruta * cfg-factor-rebote)
+      let techo (cfg-umbral-corte-inmediato - 0.01) * capacidad-efectiva-mw
+      if techo > 0 [ set carga-bruta min (list carga-bruta techo) ]
+      set ticks-post-reconexion ticks-post-reconexion - 1
+    ]
+
+    set carga-actual-mw carga-bruta
+    let cap capacidad-efectiva-mw
+    ifelse cap > 0
+      [ set factor-carga carga-actual-mw / cap ]
+      [ set factor-carga 0 ]
+  ]
+end
+
+; Paso completo en modo agentes: deciden los hogares y luego agregan los nodos hoja.
+to step-red-agentes [ nodos-carga agentes-hogares hora finde? T ]
+  ask agentes-hogares [ actualizar-hogar T ]
+  ask nodos-carga [
+    actualizar-demanda-nodo-agentes hora finde?
+    actualizar-estado-nodo
+    colorear-nodo-carga
+  ]
 end
