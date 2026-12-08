@@ -58,94 +58,181 @@ cayó martes.
 | Validación, RMSE | 4,74 ± 0,74 MW sobre un pico de 275,0 MW (~1,7 %) |
 | Validación, curva estática | RMSE 0,74 ± 0,23 puntos porcentuales, 20 a 44 °C |
 
-### Corridas de 90 días (Matías, rehechas)
+---
 
-**Pendientes.** Las primeras (`v1`, de David) tenían el sesgo del fin de
-semana y quedan como referencia histórica, no para citar. Los valores que
-daban: 14,0 ± 5,5 / 44,7 ± 13,6 / 120,3 ± 20,2 cortes barriales para 0, +1,5 y
-+3 °C. Los nuevos deberían dar **más bajos**; si dan iguales, el arreglo no se
-aplicó.
+## 2 · Las corridas de 90 días
 
-Lo que sí se sostiene de esa tanda, porque no depende del tipo de día:
+780 corridas de 25.920 ticks, 46 minutos con 8 hilos.
+Fuente: `resultados/v2-finde-corregido/`.
 
-- **Los cortes en AT/MT dan cero en las 90 corridas**, en los tres escenarios.
-- El barrido de `escala`: 0,40 → 0 · 0,50 → 12,4 · 0,55 → 68,7 · 0,60 → 278,5 ·
-  0,70 → 2.679,3 cortes barriales. **Factor 22 dentro de la banda declarada.**
-- El barrido de umbral: 0,90 → 80,6 · 1,00 → 14,9 · 1,10 → 0,5.
+### Los tres escenarios
+
+30 repeticiones cada uno, `escala` 0,50, `modo-agentes?` activado.
+
+| ΔT | Cortes barriales | Mín / Máx | Cortes AT/MT | Pico de demanda |
+|---|---|---|---|---|
+| **0** | **14,5 ± 6,6** | 5 / 34 | **0** | 269,7 MW |
+| **+1,5 °C** | **46,4 ± 10,5** | 24 / 73 | **0** | 274,3 MW |
+| **+3 °C** | **104,2 ± 18,5** | 71 / 138 | **0** | 279,6 MW |
+
+**Las subestaciones AT/MT no cortan nunca**, en ninguna de las 90 corridas.
+Los barrios cortan antes y les sacan carga. El fenómeno se mudó un escalón
+abajo, que es donde ocurren los apagones reales.
+
+### Fechas críticas
+
+Días con cortes recurrentes (media de 30 corridas). El día 0 es el 01/02/2026.
+
+| Fecha | Día | ΔT = 0 | +1,5 °C | +3 °C |
+|---|---|---|---|---|
+| **03/02** (martes) | 2 | **11,0** | **27,9** | **47,7** |
+| **10/02** (martes) | 9 | 2,6 | 11,4 | 26,3 |
+| 02/02 (lunes) | 1 | 0,6 | 5,1 | 16,7 |
+| 23/02 (lunes) | 22 | 0,3 | 2,1 | 10,2 |
+| 20/02 (viernes) | 19 | — | — | 0,9 |
+| 21/02 (sábado) | 20 | — | — | 0,7 |
+| **Días afectados** | | **3** | **4** | **7** |
+
+Todo el verano se juega en **cuatro días de febrero**, y el 03/02 solo
+concentra entre el 45 % y el 76 % de los cortes según el escenario. Subir la
+temperatura no reparte el problema: lo concentra y lo profundiza.
+
+### Frecuencia de falla por nodo
+
+| ΔT | Nodos que cortan alguna vez |
+|---|---|
+| 0 | 14 de 36 |
+| +1,5 °C | 16 de 36 |
+| +3 °C | **25 de 36** |
+
+La lista completa por barrio está en la columna
+`map [ t -> [cant-cortes] of t ] sort trafos-bt`, ordenada por agente, lista
+para cruzar con `barriales_netlogo.csv`. **Es el insumo del mapa de
+vulnerabilidad de Pedro.**
+
+### Agentes contra fórmula agregada — el resultado más interesante
+
+Mismo escenario (+3 °C), 30 repeticiones de cada modo:
+
+| Modo | Cortes barriales | Desvío |
+|---|---|---|
+| Fórmula agregada | 100,3 | **± 2,8** |
+| Hogares como agentes | 102,6 | **± 17,8** |
+
+**La media es prácticamente la misma; el desvío es seis veces mayor.** O sea
+que el modelo de agentes no cambia *cuántos cortes se esperan*, cambia *cuánto
+pueden variar*. La fórmula agregada subestima sistemáticamente la cola: predice
+siempre ~100 cortes, mientras que la realidad simulada va de 71 a 138.
+
+Para una empresa que dimensiona infraestructura, el número que importa no es la
+media sino el peor caso plausible, y ahí la diferencia es enorme. Es el
+argumento más fuerte a favor de haber hecho el modelo basado en agentes.
+
+### Barridos de sensibilidad
+
+30 repeticiones por punto, un parámetro por vez, el resto en el caso base.
+
+| `escala` | Cortes | | ΔT | Cortes | | Umbral | Cortes |
+|---|---|---|---|---|---|---|---|
+| 0,40 | 0,0 | | −2 | 1,1 | | 0,90 | 70,2 |
+| 0,45 | 0,6 | | −1 | 4,0 | | 0,95 | 36,0 |
+| **0,50** | **12,9** | | **0** | **13,5** | | **1,00** | **14,5** |
+| 0,55 | 64,7 | | +1 | 31,7 | | 1,05 | 4,0 |
+| 0,60 | 194,1 | | +2 | 62,8 | | 1,10 | 0,5 |
+| 0,65 | 650,5 | | +3 | 103,0 | | | |
+| 0,70 | 2.081,3 | | +4 | 167,1 | | | |
+| | | | +5 | 271,8 | | | |
+| | | | +6 | 432,8 | | | |
+
+Dentro de la banda declarada **0,50–0,61** los cortes van de 13 a ~194: **un
+factor 15**. El resultado principal es muy sensible al parámetro peor
+justificado del modelo, y eso hay que escribirlo antes de que lo pregunten.
+
+### Coherencia interna
+
+La misma configuración (`escala` 0,50, ΔT +3) aparece en tres experimentos
+independientes y da:
+
+| Experimento | Cortes |
+|---|---|
+| `escenario_90_dias` | 104,2 |
+| `barrido_delta_temp` | 103,0 |
+| `barrido_agentes` | 102,6 |
+
+Tres estimaciones separadas dentro de 1,6 puntos. Conviene ponerlo en la
+sección de validación: es una verificación barata y convincente.
+
+### Qué cambió al corregir el fin de semana
+
+| ΔT | v1 (sesgada) | v2 (corregida) | Cambio |
+|---|---|---|---|
+| 0 | 14,0 ± 5,5 | 14,5 ± 6,6 | +4 % (dentro del ruido) |
+| +1,5 | 44,7 ± 13,6 | 46,4 ± 10,5 | +4 % (dentro del ruido) |
+| **+3** | **120,3 ± 20,2** | **104,2 ± 18,5** | **−13 %, significativo** |
+
+Tiene sentido: los días críticos son todos lunes y martes, así que a ΔT bajo la
+corrección no toca nada. Recién con +3 °C los cortes alcanzan a un sábado
+(21/02) y ahí el sesgo pesaba. **La corrección importa justo en el escenario
+del titular.**
 
 ---
 
-## 2 · Correcciones a aplicar al escribir
-
-Cosas que están mal o incompletas en el material que ya circuló. Ninguna es
-grave, pero todas se arrastran si no se corrigen a tiempo.
+## 3 · Correcciones a aplicar al escribir
 
 1. **El R² no es 0,993.** Ese fue el valor de una corrida suelta. El que va al
-   paper es **0,9896 ± 0,0033**, la media de 30 semillas. Corregir en el
-   mensaje del grupo, en el documento de reparto y donde haya quedado escrito.
+   paper es **0,9896 ± 0,0033**, la media de 30 semillas.
 
-2. **El orden de caída: la columna suma 33 sobre 30 corridas.** No es un error:
-   cuando dos barrios caen en el mismo tick se cuentan los dos. Hay que
-   aclararlo o los porcentajes no cierran.
+2. **El orden de caída: la columna suma 33 sobre 30 corridas.** Cuando dos
+   barrios caen en el mismo tick se cuentan los dos. Hay que aclararlo.
 
-3. **En modo fórmula cortan 14 nodos, no 8.** Son 8 de `residencial_denso` de
-   MT095 en el tick 143 (11:55 h) **más 6 de `microcentro` de MT093 en el tick
-   159**. Las notas de Eze solo mencionan los 8.
+3. **En modo fórmula cortan 14 nodos, no 8.** 8 de `residencial_denso` de MT095
+   en el tick 143 **más 6 de `microcentro` de MT093 en el tick 159**.
 
 4. **El tope del 85 % hay que condicionarlo.** Que el `0,90 eq/cliente` no
-   altere los MW vale solo mientras el tope no actúe, y el tope empieza a
-   morder entre 43,5 y 44 °C. Con +3 °C sobre el día pico se llega a 40,8 °C,
-   así que estamos cómodos — pero la afirmación va condicionada, no absoluta.
+   altere los MW vale mientras el tope no actúe, y empieza a morder entre 43,5
+   y 44 °C. Con +3 °C se llega a 40,8 °C.
 
 5. **La grilla barrial es sintética y hay que declararlo.** Ver el supuesto 3
-   de la wiki. Es el supuesto más fuerte que agregó el nivel barrial y choca
-   con la frase "no inventamos la red" de la presentación de avance.
+   de la wiki.
 
-6. **No citar la ENGHo como respaldo del 75 %.** Da 47,1 % nacional urbano. Ver
-   el supuesto 8 de la wiki para el texto exacto.
+6. **No citar la ENGHo como respaldo del 75 %.** Da 47,1 % nacional urbano.
 
-7. **Dos de las columnas de las corridas no miden el período.**
-   `demanda-total-mw` y `clientes-sin-luz`, tal como las medía la versión
-   original, eran una foto del último tick. Ahora el modelo reporta
-   `max-demanda` y `max-sin-luz`, que sí son máximos del período. No usar las
-   viejas.
+7. **No usar `demanda-total-mw` ni `clientes-sin-luz` de la v1**: eran una foto
+   del último tick. Ahora están `max-demanda` y `max-sin-luz`.
 
-8. **La atribución de la temperatura.** La presentación de avance dice Servicio
-   Meteorológico Nacional y eso no está confirmado. En el paper va como fuente
-   sin documentar, con las tres pruebas de verificación del cruce.
+8. **La atribución de la temperatura.** En el paper va como fuente sin
+   documentar, con las tres pruebas de verificación del cruce.
 
 ---
 
-## 3 · Lo que cambia respecto de la entrega de avance
-
-Esto hay que contarlo nosotros, no que lo descubra el jurado comparando.
+## 4 · Lo que cambia respecto de la entrega de avance
 
 | En el avance dijimos | Ahora |
 |---|---|
-| "Con +3 °C, MT095 corta tres veces" | Las AT/MT **no cortan**: los barrios cortan antes y les sacan carga. El fenómeno se muda un nivel abajo, que es donde ocurre de verdad |
-| "El orden de caída es fijo, tres de seis nodos no pueden caerse" | **Resuelto.** Con perfiles por zona y agentes, 10 barrios distintos encabezaron la caída en 30 corridas |
-| "Hoy no es un modelo de agentes" | Lo es. ~1.967 hogares con umbral individual e histéresis |
-| "No inventamos la red" | Sigue valiendo para AT/MT. **A nivel barrial sí hay una subdivisión nuestra** |
+| "Con +3 °C, MT095 corta tres veces" | Las AT/MT **no cortan en ninguna de las 90 corridas**. Los barrios cortan antes y les sacan carga |
+| "El orden de caída es fijo" | **Resuelto.** 10 barrios distintos encabezaron la caída en 30 corridas |
+| "Hoy no es un modelo de agentes" | Lo es, y se nota: mismo promedio, seis veces más dispersión |
+| "No inventamos la red" | Vale para AT/MT. **A nivel barrial sí hay una subdivisión nuestra** |
 
 ---
 
-## 4 · Qué archivo alimenta qué parte del paper
+## 5 · Qué archivo alimenta qué parte del paper
 
-| Sección del paper | Material |
+| Sección | Material |
 |---|---|
 | 2 · Datos | `analisis/analisis_demanda.ipynb`, `analisis/figuras/` |
 | 3 · Modelado — la red | `entregables-eze/fig_36_nodos_zonas.png`, `Archivo Principal/grafo.png` |
-| 3 · Modelado — el agente hogar | `entregables-eze/notas_para_matias.md`, punto 1 (máquina de estados) |
-| 4 · Validación | `entregables-eze/fig_validacion_agentes_r2.png` y sus dos CSV |
+| 3 · Modelado — el agente hogar | `entregables-eze/notas_para_matias.md`, punto 1 |
+| 4 · Validación | `entregables-eze/fig_validacion_agentes_r2.png` + la coherencia interna de arriba |
 | 4 · Calibración / verificación | **falta**: calibrar con feb–mar y verificar con abr–may |
-| 5 · Resultados | las corridas de 90 días y los tres barridos |
-| 5 · Mapa de vulnerabilidad | la columna por nodo de `escenario_90_dias.csv` + la cartografía de Pedro |
+| 5 · Resultados | `resultados/v2-finde-corregido/` |
+| 5 · Mapa de vulnerabilidad | la columna por nodo + la cartografía de Pedro |
 | 6 · Trabajos futuros | aceleración con Repast HPC o FLAME GPU; bajar a MT/BT con datos reales |
-| Referencias | 5 de Eze en sus notas; faltan las de los otros tres |
+| Referencias | 5 de Eze; faltan las de los otros tres |
 
 ---
 
-## 5 · Reproducibilidad
+## 6 · Reproducibilidad
 
 Los cinco experimentos de BehaviorSpace **están guardados dentro de
 `laplata_at.nlogox`**, en formato NetLogo 7. Se corren sin `--setup-file`:
@@ -158,7 +245,8 @@ NetLogo_Console --headless \
 ```
 
 Hay un experimento `probe` de 600 ticks y una repetición para verificar que el
-modelo compila y que las métricas están, antes de largar las horas de cómputo.
+modelo compila y que las métricas están, antes de largar el cómputo. El lote
+completo son unos 46 minutos con 8 hilos.
 
 Las figuras y los CSV de Ezequiel se regeneran con
 `entregables-eze/generar_entregables_eze.py`.

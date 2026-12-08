@@ -1335,4 +1335,162 @@ end]]></code>
     </shape>
   </linkShapes>
   <previewCommands>setup repeat 75 [ go ]</previewCommands>
+  <experiments>
+    <experiment name="probe" repetitions="1" sequentialRunOrder="true" runMetricsEveryStep="false" timeLimit="600">
+      <setup>setup-ciudad
+usar-90-dias</setup>
+      <go>go</go>
+      <metrics>
+        <metric>max-demanda</metric>
+        <metric>max-sin-luz</metric>
+        <metric>cortes-acumulados trafos-bt</metric>
+        <metric>cortes-acumulados mt-subs</metric>
+        <metric>map [ t -&gt; [cant-cortes] of t ] sort trafos-bt</metric>
+        <metric>cortes-por-dia</metric>
+      </metrics>
+      <constants>
+        <enumeratedValueSet variable="modo-agentes?">
+          <value value="true"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="escala">
+          <value value="0.5"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="aa-por-cliente">
+          <value value="0.9"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="delta-temperatura">
+          <value value="0"></value>
+        </enumeratedValueSet>
+      </constants>
+    </experiment>
+    <experiment name="escenario_90_dias" repetitions="30" sequentialRunOrder="true" runMetricsEveryStep="false" timeLimit="25920">
+      <setup>setup-ciudad
+usar-90-dias</setup>
+      <go>go</go>
+      <metrics>
+        <metric>max-demanda</metric>
+        <metric>max-sin-luz</metric>
+        <metric>cortes-acumulados trafos-bt</metric>
+        <metric>cortes-acumulados mt-subs</metric>
+        <metric>map [ t -&gt; [cant-cortes] of t ] sort trafos-bt</metric>
+        <metric>cortes-por-dia</metric>
+      </metrics>
+      <constants>
+        <enumeratedValueSet variable="modo-agentes?">
+          <value value="true"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="escala">
+          <value value="0.5"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="aa-por-cliente">
+          <value value="0.9"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="delta-temperatura">
+          <value value="0"></value>
+          <value value="1.5"></value>
+          <value value="3"></value>
+        </enumeratedValueSet>
+      </constants>
+    </experiment>
+    <experiment name="barrido_agentes" repetitions="30" sequentialRunOrder="true" runMetricsEveryStep="false" timeLimit="25920">
+      <setup>setup-ciudad
+usar-90-dias</setup>
+      <go>go</go>
+      <metrics>
+        <metric>max-demanda</metric>
+        <metric>max-sin-luz</metric>
+        <metric>cortes-acumulados trafos-bt</metric>
+        <metric>cortes-acumulados mt-subs</metric>
+        <metric>map [ t -&gt; [cant-cortes] of t ] sort trafos-bt</metric>
+        <metric>cortes-por-dia</metric>
+      </metrics>
+      <constants>
+        <enumeratedValueSet variable="escala">
+          <value value="0.5"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="delta-temperatura">
+          <value value="3"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="aa-por-cliente">
+          <value value="0.9"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="modo-agentes?">
+          <value value="true"></value>
+          <value value="false"></value>
+        </enumeratedValueSet>
+      </constants>
+    </experiment>
+    <experiment name="barrido_umbral" repetitions="30" sequentialRunOrder="true" runMetricsEveryStep="false" timeLimit="25920">
+      <setup>setup-ciudad
+usar-90-dias</setup>
+      <go>go</go>
+      <metrics>
+        <metric>max-demanda</metric>
+        <metric>max-sin-luz</metric>
+        <metric>cortes-acumulados trafos-bt</metric>
+        <metric>cortes-acumulados mt-subs</metric>
+      </metrics>
+      <constants>
+        <enumeratedValueSet variable="modo-agentes?">
+          <value value="true"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="escala">
+          <value value="0.5"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="delta-temperatura">
+          <value value="0"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="aa-por-cliente">
+          <value value="0.9"></value>
+        </enumeratedValueSet>
+        <steppedValueSet variable="umbral-exp" first="0.9" step="0.05" last="1.1"></steppedValueSet>
+      </constants>
+    </experiment>
+    <experiment name="barrido_delta_temp" repetitions="30" sequentialRunOrder="true" runMetricsEveryStep="false" timeLimit="25920">
+      <setup>setup-ciudad
+usar-90-dias</setup>
+      <go>go</go>
+      <metrics>
+        <metric>max-demanda</metric>
+        <metric>max-sin-luz</metric>
+        <metric>cortes-acumulados trafos-bt</metric>
+        <metric>cortes-acumulados mt-subs</metric>
+      </metrics>
+      <constants>
+        <enumeratedValueSet variable="modo-agentes?">
+          <value value="true"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="escala">
+          <value value="0.5"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="aa-por-cliente">
+          <value value="0.9"></value>
+        </enumeratedValueSet>
+        <steppedValueSet variable="delta-temperatura" first="-2" step="1" last="6"></steppedValueSet>
+      </constants>
+    </experiment>
+    <experiment name="barrido_escala" repetitions="30" sequentialRunOrder="true" runMetricsEveryStep="false" timeLimit="25920">
+      <setup>setup-ciudad
+usar-90-dias</setup>
+      <go>go</go>
+      <metrics>
+        <metric>max-demanda</metric>
+        <metric>max-sin-luz</metric>
+        <metric>cortes-acumulados trafos-bt</metric>
+        <metric>cortes-acumulados mt-subs</metric>
+      </metrics>
+      <constants>
+        <enumeratedValueSet variable="modo-agentes?">
+          <value value="true"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="delta-temperatura">
+          <value value="0"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="aa-por-cliente">
+          <value value="0.9"></value>
+        </enumeratedValueSet>
+        <steppedValueSet variable="escala" first="0.4" step="0.05" last="0.7"></steppedValueSet>
+      </constants>
+    </experiment>
+  </experiments>
 </model>
