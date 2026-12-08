@@ -16,9 +16,10 @@ Ensenada, Magdalena y Punta Indio). Responde una pregunta concreta:
 > ¿Cuánto margen le queda a la red frente a una ola de calor, y qué pasa con
 > ese margen si la temperatura sube?
 
-Corriendo el día más caluroso del período medido (3/2/2026, 37,8 °C a las 15),
-la subestación más exigida llega al **92,7 %** de su capacidad y no corta. El
-mismo día con **+3 °C** se va a **124 %** y corta tres veces.
+El modelo llega hasta el nivel barrial: 6 subestaciones AT/MT reales, 36
+transformadores MT/BT en el casco urbano y ~1.967 hogares que deciden
+individualmente si prenden el aire. La suma de esos hogares reproduce la curva
+de demanda medida sobre datos de CAMMESA con **R² = 0,9896 ± 0,0033**.
 
 **📖 La documentación completa está en la [wiki](https://github.com/MatiasLopezING/Tiempo-Real/wiki).**
 Ahí está explicado de dónde salen los datos, cómo se mide la relación entre
@@ -34,27 +35,41 @@ jupyter notebook analisis_demanda.ipynb
 # el modelo: abrir con NetLogo 7
 TrabajoFinal/Archivo Principal/laplata_at.nlogox
 #   1. setup-ciudad      carga la red real
-#   2. usar-dia-real     carga el 03/02/2026
+#   2. usar-dia-real     el 03/02/2026, o usar-90-dias para el periodo entero
 #   3. go
 ```
+
+Para las corridas en lote, los experimentos de BehaviorSpace están guardados
+dentro del `.nlogox`:
+
+```bash
+NetLogo_Console --headless --model "laplata_at.nlogox" \
+  --experiment escenario_90_dias --table salida.csv --threads 8
+```
+
+El flag `--headless` es obligatorio en NetLogo 7. Ver
+[7 · Cómo correrlo](https://github.com/MatiasLopezING/Tiempo-Real/wiki/7-Como-correrlo).
 
 ### Qué hay en `TrabajoFinal/`
 
 | Carpeta | Contenido |
 |---|---|
-| `Archivo Principal/` | El modelo de NetLogo, el módulo de reglas y el grafo |
-| `analisis/` | Notebook del análisis de demanda y los CSV que alimentan el modelo |
+| `Archivo Principal/` | El modelo de NetLogo, el módulo de reglas y los CSV que lee |
+| `analisis/` | Notebook del análisis de demanda y los datos que alimentan el modelo |
 | `Datasets/` | Scripts de descarga de CAMMESA y los datos crudos |
-| `test/` | Shapefiles del SIG y los scripts que generan el grafo |
+| `test/` | Shapefiles del SIG y los scripts que generan el grafo y los barrios |
+| `entregables-eze/` | Figuras y CSV de validación del nivel barrial y los agentes |
+| `resultados/` | Salidas de las corridas en lote |
 | `presentacion-avance/` | Presentación de avance y su guion |
+| `NOTAS-PARA-EL-PAPER.md` | Números verificados y correcciones para el documento final |
 
 ### Fuentes de datos
 
 | Qué | Dónde |
 |---|---|
 | Demanda eléctrica, cada 5 min | API de CAMMESA, `id_region` 1943 (EDELAP) |
-| Temperatura del aire, horaria | Fuente externa, sin documentar (ver la wiki) |
 | Subestaciones y líneas de alta tensión | [sig.energia.gob.ar](https://sig.energia.gob.ar/v/) |
+| Temperatura del aire, horaria | Fuente externa sin documentar — ver la wiki |
 
 ---
 
@@ -93,29 +108,8 @@ TP1-Interrupciones/      práctica 1
 TP2-FreeRTOS/            práctica 2
 TP3-Planificacion/       práctica 3, con informes y guías por ejercicio
 TrabajoFinal/            el proyecto de simulación
+wiki/                    fuente de la wiki de GitHub
 ```
-
-## Editar la wiki
-
-Las páginas de la [wiki](https://github.com/MatiasLopezING/Tiempo-Real/wiki)
-viven en un repositorio aparte de GitHub. Para editarlas hay que clonarlo:
-
-```bash
-git clone https://github.com/MatiasLopezING/Tiempo-Real.wiki.git
-```
-
-Se puede clonar dentro de esta misma carpeta: `Tiempo-Real.wiki/` está en el
-`.gitignore`, así que el repo del proyecto lo ignora. Después se edita, se
-commitea y se pushea ahí como en cualquier repo; su rama se llama `master`.
-
-| Archivo | Página |
-|---|---|
-| `Home.md` | Inicio, resumen y estado |
-| `_Sidebar.md` | Navegación lateral |
-| `1-Problema-y-objetivos.md` … `7-Como-correrlo.md` | Las siete páginas de contenido |
-
-El nombre del archivo es el nombre de la página y su URL, y los enlaces
-internos van sin extensión: `[texto](2-Datos-y-limpieza)`.
 
 ## Trabajar sobre el modelo de NetLogo
 
@@ -123,3 +117,6 @@ El archivo `.nlogox` guarda todo su código dentro de una sola línea de XML, as
 que **git no lo puede mergear**: si dos personas lo editan a la vez, alguien
 pierde su trabajo. La regla es que lo toca una persona por vez, y todo lo que
 se pueda escribir en `reglas_energia.nls` va ahí, que es texto plano.
+
+Los experimentos de BehaviorSpace también viven dentro del `.nlogox`, así que
+agregarlos o cambiarles las repeticiones cuenta como tocar el archivo.
