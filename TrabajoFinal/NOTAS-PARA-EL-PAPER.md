@@ -63,7 +63,7 @@ cayó martes.
 ## 2 · Las corridas de 90 días
 
 780 corridas de 25.920 ticks, 46 minutos con 8 hilos.
-Fuente: `resultados/v2-finde-corregido/`.
+Fuente: `resultados/`.
 
 ### Los tres escenarios
 
@@ -162,9 +162,16 @@ independientes y da:
 Tres estimaciones separadas dentro de 1,6 puntos. Conviene ponerlo en la
 sección de validación: es una verificación barata y convincente.
 
-### Qué cambió al corregir el fin de semana
+### El sesgo del fin de semana, y cuánto pesaba
 
-| ΔT | v1 (sesgada) | v2 (corregida) | Cambio |
+Vale la pena contarlo en la sección de validación: es una verificación propia y
+muestra que el modelo se auditó.
+
+La primera tanda de corridas trataba los 91 días como hábiles, cuando 26 son
+fin de semana y la demanda base del finde es menor. Corregido con el reporter
+`finde-ahora?`, que deduce el tipo de día del tick.
+
+| ΔT | Antes de corregir | Después | Cambio |
 |---|---|---|---|
 | 0 | 14,0 ± 5,5 | 14,5 ± 6,6 | +4 % (dentro del ruido) |
 | +1,5 | 44,7 ± 13,6 | 46,4 ± 10,5 | +4 % (dentro del ruido) |
@@ -174,6 +181,9 @@ Tiene sentido: los días críticos son todos lunes y martes, así que a ΔT bajo
 corrección no toca nada. Recién con +3 °C los cortes alcanzan a un sábado
 (21/02) y ahí el sesgo pesaba. **La corrección importa justo en el escenario
 del titular.**
+
+Los CSV de esa primera tanda se quitaron del repo para que nadie los cite por
+error; quedan en el historial de git.
 
 ---
 
@@ -197,8 +207,9 @@ del titular.**
 
 6. **No citar la ENGHo como respaldo del 75 %.** Da 47,1 % nacional urbano.
 
-7. **No usar `demanda-total-mw` ni `clientes-sin-luz` de la v1**: eran una foto
-   del último tick. Ahora están `max-demanda` y `max-sin-luz`.
+7. **Usar `max-demanda` y `max-sin-luz`.** Cualquier medición de demanda o de
+   clientes sin luz tomada en el último tick es una foto de un momento
+   cualquiera del 2 de mayo, no un máximo del período.
 
 8. **La atribución de la temperatura.** En el paper va como fuente sin
    documentar, con las tres pruebas de verificación del cruce.
@@ -225,7 +236,7 @@ del titular.**
 | 3 · Modelado — el agente hogar | `entregables-eze/notas_para_matias.md`, punto 1 |
 | 4 · Validación | `entregables-eze/fig_validacion_agentes_r2.png` + la coherencia interna de arriba |
 | 4 · Calibración / verificación | **falta**: calibrar con feb–mar y verificar con abr–may |
-| 5 · Resultados | `resultados/v2-finde-corregido/` |
+| 5 · Resultados | `resultados/` |
 | 5 · Mapa de vulnerabilidad | la columna por nodo + la cartografía de Pedro |
 | 6 · Trabajos futuros | aceleración con Repast HPC o FLAME GPU; bajar a MT/BT con datos reales |
 | Referencias | 5 de Eze; faltan las de los otros tres |
