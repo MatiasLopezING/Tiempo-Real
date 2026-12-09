@@ -1,0 +1,850 @@
+% =====================================================================
+%  Simulacion de apagones electricos en la red de distribucion de
+%  La Plata ante olas de calor
+%
+%  Sistemas de Tiempo Real - Ingenieria en Computacion, UNLP, 2026
+%
+%  Compilar:  pdflatex paper && bibtex paper && pdflatex paper && pdflatex paper
+% =====================================================================
+\documentclass[conference,a4paper]{IEEEtran}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english,main=spanish]{babel}
+\usepackage{csquotes}
+\addto\captionsspanish{\renewcommand{\tablename}{Tabla}}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{siunitx}
+\usepackage{tikz}
+\usetikzlibrary{automata,positioning,arrows.meta,shapes.misc,calc}
+\sisetup{output-decimal-marker={,},retain-explicit-plus}
+\DeclareSIUnit{\voltampere}{VA}
+
+\graphicspath{{../entregables-eze/}{../analisis/figuras/}{../resultados/}{../Archivo Principal/}}
+
+\begin{document}
+
+% ---------------------------------------------------------------------
+\title{Simulación basada en agentes de apagones eléctricos ante olas de
+calor en la red de distribución de La Plata\\
+\large An Agent-Based Simulation of Heat-Wave Blackouts in the
+Distribution Grid of La Plata}
+
+\author{%
+\IEEEauthorblockN{David Álvarez, Ezequiel Báez, Pedro Giacoia y Matías López}
+\IEEEauthorblockA{Facultad de Informática, Universidad Nacional de La Plata\\
+La Plata, Buenos Aires, Argentina}
+}
+
+\maketitle
+
+% ---------------------------------------------------------------------
+\begin{otherlanguage}{english}
+\begin{abstract}
+This work presents an agent-based model of the electrical distribution grid
+of La Plata, Argentina, built to estimate how much margin the grid retains
+during a heat wave and how that margin degrades as mean temperature rises.
+The model is fed with real demand data from the national wholesale market
+operator and with the actual topology published by the national energy
+authority, rather than with synthetic parameters. A piecewise regression over
+25,920 measurements isolates the effect of temperature from that of the hour
+of the day, and identifies a breakpoint at \SI{30.5}{\celsius} above which
+demand grows almost four times faster. Households are modelled as individual
+agents with their own switching threshold and hysteresis; their aggregate
+reproduces the fitted demand rule with $R^2 = 0.9896 \pm 0.0033$ over 30
+seeds. Running the full 90-day summer period shows that a
+\SI{+3}{\celsius} scenario multiplies neighbourhood outages sevenfold, and
+that the agent-based formulation yields the same expected number of outages
+as an aggregate formula but with six times the dispersion, which is the
+magnitude that matters when sizing infrastructure.
+\end{abstract}
+\end{otherlanguage}
+
+\begin{IEEEkeywords}
+Simulación basada en agentes, redes de distribución eléctrica, olas de calor,
+NetLogo, demanda eléctrica, infraestructura crítica.
+\end{IEEEkeywords}
+
+\begin{abstract}
+Este trabajo presenta un modelo basado en agentes de la red
+de distribución eléctrica de La Plata, construido para estimar cuánto margen
+le queda a la red durante una ola de calor y cómo se degrada ese margen si la
+temperatura media sube. El modelo se alimenta con demanda real de CAMMESA y
+con la topología que publica la Secretaría de Energía, en lugar de parámetros
+sintéticos. Una regresión por tramos sobre \num{25920} mediciones separa el
+efecto de la temperatura del de la hora del día e identifica un quiebre en
+\SI{30.5}{\celsius}, a partir del cual la demanda crece casi cuatro veces más
+rápido. Los hogares se modelan como agentes individuales con umbral propio e
+histéresis, y su agregado reproduce la regla de demanda ajustada con
+$R^2 = 0{,}9896 \pm 0{,}0033$ sobre 30 semillas. Correr los noventa días del
+verano muestra que un escenario de \SI{+3}{\celsius} multiplica por siete los
+cortes barriales, y que la formulación basada en agentes da el mismo número
+esperado de cortes que una fórmula agregada pero con seis veces la dispersión,
+que es la magnitud que importa al dimensionar infraestructura.
+\end{abstract}
+
+
+% =====================================================================
+\section{Introducción}
+% ---------------------------------------------------------------------
+Durante una ola de calor el consumo eléctrico no crece de forma suave: se
+dispara, porque miles de hogares encienden el aire acondicionado casi
+simultáneamente. La red de distribución está dimensionada para un pico
+estadístico y no para esa simultaneidad, y el resultado son apagones
+focalizados que se repiten cada verano.
+
+El fenómeno está documentado para esta misma región. Santágata
+\emph{et al.} analizaron cuarenta y dos años de eventos de temperatura
+extrema en el área metropolitana de Buenos Aires y los cruzaron con los
+reportes de interrupciones del servicio, mostrando que las olas de calor
+concentran los cortes mayores del sistema de distribución~\cite{santagata2017}.
+La relación entre temperatura y demanda, por su parte, es marcadamente no
+lineal y depende de la hora del día, lo que obliga a estimar ambos efectos de
+forma conjunta en lugar de por separado~\cite{wang2018}. Sobre esa relación
+actúa además la penetración creciente de equipos de climatización, cuyo efecto
+sobre el pico de demanda ha sido cuantificado recientemente a escala
+nacional en otros países~\cite{semmelmann2025}.
+
+La mayoría de estos trabajos opera sobre demanda agregada. Cuando el interés
+se traslada a la infraestructura, la literatura clásica modela la red de
+transmisión como un grafo y estudia la propagación de fallas por
+sobrecarga~\cite{kinney2005}, pero trabaja a una escala en la que el hogar
+individual no existe. El modelado basado en agentes ofrece el camino
+inverso~\cite{macal2010}: en lugar de postular la demanda agregada, se la hace
+emerger de decisiones individuales. Fichera \emph{et al.} aplicaron ese
+paradigma a redes energéticas urbanas, implementándolo en
+NetLogo~\cite{wilensky1999,fichera2017}, y el mismo enfoque ha sido utilizado
+en este ámbito académico para simular la propagación de infecciones
+intrahospitalarias~\cite{maccallini2021}.
+
+El aporte de este trabajo es combinar ambas aproximaciones sobre datos reales:
+una red de distribución con su topología publicada por el Estado, una regla de
+demanda medida sobre casi veintiséis mil observaciones, y hogares individuales
+cuya agregación reproduce esa regla. Eso permite, por un lado, verificar que el
+modelo de agentes está correctamente calibrado y, por otro, observar algo que
+una formulación agregada no puede mostrar: la dispersión del número de cortes,
+que es la magnitud que importa al dimensionar infraestructura.
+
+El trabajo se organiza como sigue. La Sección~\ref{sec:datos} describe la
+recolección y limpieza de datos. La Sección~\ref{sec:modelado} presenta el
+modelo de la red, la regla de demanda térmica y el modelado de agentes. La
+Sección~\ref{sec:validacion} detalla la validación. La
+Sección~\ref{sec:resultados} muestra los resultados y la
+Sección~\ref{sec:conclusiones} las conclusiones.
+
+
+% =====================================================================
+\section{Recolección de datos}
+\label{sec:datos}
+% ---------------------------------------------------------------------
+
+\subsection{Demanda eléctrica}
+
+La serie de demanda se obtuvo de la API pública de CAMMESA~\cite{cammesaapi},
+para la región \texttt{id\_region} 1943, correspondiente a la concesión de
+EDELAP. El período cubierto va del 1 de febrero al 2 de mayo de 2026, con una
+muestra cada cinco minutos, lo que arroja \num{25920} mediciones. El tramo
+abarca \num{91} fechas de calendario pero contiene \num{90} días completos de
+muestreo: la serie comienza a las 00:05 del 1 de febrero y el 2 de mayo aporta
+únicamente la medición de las 00:00. Las corridas usan esos \num{90} días.
+
+La columna de temperatura se incorporó cruzando esa serie con una fuente
+externa. El procedimiento del cruce no se conservó y la fuente no quedó
+registrada. Sí está verificado, mediante tres pruebas independientes, que
+ambas series corresponden al mismo período: los tres días más calurosos ocupan
+el primero, el tercero y el cuarto lugar en demanda sobre 91; desplazar la
+serie de temperatura en cualquier dirección degrada la relación; y en los días
+por encima de \SI{33}{\celsius} el pico de consumo cae a las 15~h, que es
+cuando esos días alcanzaban su máximo de temperatura.
+
+\subsection{Limpieza}
+
+La serie cruda no es utilizable directamente: contiene valores de
+\SI{-1456}{\mega\watt} y de \SI{1547}{\mega\watt} frente a una mediana de
+\SI{352}{\mega\watt}. Se aplicó el criterio de Tukey para atípicos extremos,
+con un factor de tres veces el rango intercuartil,
+\begin{equation}
+[\,Q_1 - 3\cdot\mathrm{RIC},\; Q_3 + 3\cdot\mathrm{RIC}\,]
+= [\,33,\; 670\,]\ \si{\mega\watt},
+\end{equation}
+que descarta \num{295} muestras, el \SI{1.14}{\percent} del total. El pico
+legítimo del período fue de \SI{625}{\mega\watt}, de modo que el criterio no
+recorta ninguna ola de calor.
+
+Un episodio no lo detecta ningún filtro automático sobre la serie global: el
+19 de abril hay veinticuatro horas consecutivas de telemetría fallada. Cuando
+la anomalía dura un día entero contamina el propio estadístico que la busca.
+Se identificó comparando cada muestra contra las de su misma hora del día,
+donde el 20 de abril alcanzaba siete desvíos estándar con una temperatura de
+\SI{14}{\celsius}.
+
+Ningún umbral del procedimiento fue elegido a criterio: todos los cortes
+derivan de los datos. La Fig.~\ref{fig:serie} muestra la serie completa con
+las muestras descartadas señaladas.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{demandaVStiempo-TemperaturaVStiempo.png}
+\caption{Serie cruda de demanda, con las muestras descartadas en rojo, y
+serie de temperatura. El bloque del 19 de abril corresponde a veinticuatro
+horas consecutivas de telemetría fallada.}
+\label{fig:serie}
+\end{figure}
+
+\subsection{Topología de la red}
+
+Las subestaciones y las líneas de alta tensión se descargaron del visor
+geográfico de la Secretaría de Energía~\cite{sigenergia}. Las capas
+correspondientes a EDELAP se convirtieron en dos tablas, de nodos y de
+enlaces, mediante un script propio. El grafo resultante tiene \num{50} nodos
+y \num{67} enlaces, de los cuales \num{6} son subestaciones de media tensión
+con clientes asociados: \num{196972} clientes y \SI{402.7}{\mega\voltampere}
+de potencia instalada.
+
+Representar la red como un grafo de nodos y enlaces es la práctica habitual en
+el estudio de infraestructuras eléctricas~\cite{pagani2013}, y sobre esa
+representación se han evaluado propiedades estructurales como la tolerancia a
+la pérdida de nodos~\cite{albert2004}. Conviene señalar, sin embargo, que las
+métricas puramente topológicas pueden resultar engañosas cuando lo que
+determina la falla es el flujo físico y no la conectividad~\cite{hines2010};
+por esa razón, en este trabajo cada nodo lleva asociada una capacidad y una
+carga, y la desconexión se decide por sobrecarga sostenida y no por su posición
+en el grafo.
+
+
+% =====================================================================
+\section{Modelado del sistema}
+\label{sec:modelado}
+% ---------------------------------------------------------------------
+
+\subsection{La regla de demanda térmica}
+
+El obstáculo para medir el efecto de la temperatura es que está confundido con
+el de la hora del día: las temperaturas bajas se registran de madrugada,
+cuando la demanda es baja por el ritmo de actividad, y las altas por la tarde,
+cuando es alta por el mismo motivo. Graficar demanda contra temperatura mide
+el reloj, no el termómetro.
+
+Ambos efectos se estiman simultáneamente con una regresión sobre el logaritmo
+de la demanda, con una variable indicadora por cada combinación de hora y tipo
+de día, más dos tramos lineales de temperatura:
+\begin{equation}
+\begin{split}
+\log x_i = {} & \alpha_{h(i),d(i)}
+  + a_1 \operatorname{clip}(T_i - b_1,\, 0,\, b_2 - b_1) \\
+  & + a_2 \max(0,\, T_i - b_2) + \varepsilon_i .
+\end{split}
+\end{equation}
+donde $x_i$ es la demanda de la muestra $i$ en \si{\mega\watt}, $T_i$ su
+temperatura en \si{\celsius}, $h(i)$ y $d(i)$ su hora y su tipo de día,
+$\alpha_{h,d}$ el nivel propio de cada combinación de ambos, $b_1$ y $b_2$ los
+puntos de quiebre, $a_1$ y $a_2$ las pendientes de cada tramo y
+$\varepsilon_i$ el residuo. El logaritmo es natural, de modo que $a_k$ es la
+variación relativa de demanda por grado en el tramo $k$.
+
+Los puntos de quiebre no se eligieron: los seleccionó el criterio de
+información bayesiano comparando modelos de uno, dos y tres tramos. Resultan
+$b_1 = \SI{22.0}{\celsius}$ y $b_2 = \SI{30.5}{\celsius}$. Por debajo de
+\SI{22}{\celsius} la demanda no reacciona a la temperatura; entre \num{22} y
+\SI{30.5}{\celsius} crece un \SI{1.14}{\percent} por grado; por encima de
+\SI{30.5}{\celsius}, un \SI{4.43}{\percent} por grado, casi cuatro veces más
+rápido. El modelo alcanza $R^2 = 0{,}650$ frente a $0{,}510$ del modelo que
+solo considera la hora, con un error absoluto medio de
+\SI{28.6}{\mega\watt}.
+
+Las Figs.~\ref{fig:perfil} y~\ref{fig:regla} muestran ambos efectos por
+separado. Ese quiebre es el
+hallazgo central del análisis de datos: marca el momento en que la población
+deja de tolerar el calor y enciende los equipos de climatización de forma
+masiva.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig_perfil_horario.png}
+\caption{Efecto de la hora del día sobre la demanda, separado por tipo de día.
+La diferencia entre ambas curvas es la que obliga a distinguir días hábiles de
+fines de semana.}
+\label{fig:perfil}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig_curva_temperatura.png}
+\caption{Multiplicador de demanda en función de la temperatura, una vez
+descontado el efecto de la hora. Los puntos son la mediana observada por grado;
+la línea, el modelo de dos tramos. Las verticales marcan los quiebres
+seleccionados por BIC.}
+\label{fig:regla}
+\end{figure}
+
+\subsection{La red y el nivel barrial}
+
+El dato público llega hasta las seis subestaciones AT/MT. Los apagones reales
+de La Plata, sin embargo, ocurren un escalón más abajo, en los
+transformadores de barrio, de los que no existe capa abierta.
+
+Para alcanzar ese nivel se construyó una subdivisión del casco urbano en
+\num{36} cuadrantes dispuestos entre avenidas, colgados de las dos
+subestaciones del casco, \texttt{MT093} y \texttt{MT095}, con perfiles
+diferenciados por zona: microcentro, residencial denso, residencial medio y
+Parque/Bosque. La Fig.~\ref{fig:barrios} muestra el resultado.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig_36_nodos_zonas.png}
+\caption{Subdivisión del casco urbano en 36 nodos barriales, coloreados por
+zona, y su conexión a las dos subestaciones AT/MT del casco.}
+\label{fig:barrios}
+\end{figure}
+
+Esta subdivisión es una caracterización propia y no un dato medido, lo que se
+discute en la Sección~\ref{sec:conclusiones}. Construir una red de
+distribución representativa cuando el dato real no es público es un recurso
+aceptado en la literatura, siempre que se preserven los agregados
+verificables~\cite{mateo2018}; es el criterio que se adopta aquí. Lo que sí se conserva de forma
+exacta son los totales: \num{128881} clientes y
+\SI{218943}{\kilo\voltampere} en el casco, que sumados a los \num{68091}
+clientes del resto de la red reproducen los \num{196972} originales.
+
+La serie de CAMMESA corresponde a la concesión entera y la red modelada cubre
+seis subestaciones, de modo que la demanda se afecta por un factor de reparto
+$\mathrm{escala}$. Se adopta $\mathrm{escala} = 0{,}50$, que surge del cociente
+de clientes ($\num{196972}/\num{400000}$); su sensibilidad se analiza en la
+Sección~\ref{sec:sensibilidad} y queda declarada como supuesto en la
+Sección~\ref{sec:conclusiones}. La media
+ponderada del factor de climatización por zona es \num{1.0000}: la
+heterogeneidad redistribuye la demanda, no la altera. La
+Tabla~\ref{tab:zonas} detalla los cuatro perfiles.
+
+\begin{table}[!t]
+\caption{Perfiles de zona del casco urbano}
+\label{tab:zonas}
+\centering
+\small
+\begin{tabular}{lrrrc}
+\toprule
+Zona & Nodos & Clientes & kVA/cliente & $f_{\mathrm{aa}}$ \\
+\midrule
+Residencial medio & 17 & \num{51783} & \num{1.83} & \num{0.894} \\
+Residencial denso & 10 & \num{45262} & \num{1.52} & \num{1.043} \\
+Microcentro       &  6 & \num{28407} & \num{1.66} & \num{1.143} \\
+Parque/Bosque     &  3 & \num{3429}  & \num{2.36} & \num{0.845} \\
+\midrule
+Total             & 36 & \num{128881} & \num{1.70} & \num{1.0000} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Modelado de agentes}
+
+La razón para descender al nivel de agente es que el fenómeno de interés
+depende de la dispersión entre individuos y no solo del promedio, que es
+justamente el caso en que un modelo basado en agentes aporta información que
+una formulación agregada no puede producir~\cite{bonabeau2002}. La demanda
+residencial se ha modelado por esta vía tanto a partir de patrones de
+actividad~\cite{widen2010} como mediante perfiles de carga
+sintéticos~\cite{paatero2006}; aquí el estado individual se reduce al equipo
+de climatización, que es el componente sensible a la temperatura.
+
+Cada agente \emph{hogar} representa un lote de aproximadamente cien clientes
+asociado a un nodo barrial. En total hay \num{1967} agentes. Su estado es la
+posición de un único equipo de climatización, y su comportamiento queda
+definido por dos atributos individuales:
+
+\begin{itemize}
+\item un \textbf{umbral de encendido} $\theta_i$, sorteado por inversión de la
+curva de demanda medida, de modo que la fracción de agentes con
+$\theta_i \le T$ reproduzca exactamente la fracción de parque encendido que
+predice la regla de la Sección~\ref{sec:modelado}. Al \SI{15}{\percent}
+superior se le asigna un umbral inalcanzable, lo que implementa el tope de
+simultaneidad del \SI{85}{\percent};
+\item una \textbf{histéresis} $h_i$, uniforme entre \num{1.0} y
+\SI{2.0}{\celsius}, que evita el parpadeo del equipo entre pasos consecutivos e
+introduce inercia térmica.
+\end{itemize}
+
+\begin{figure}[!t]
+\centering
+\shorthandoff{<>}%
+\begin{tikzpicture}[->, >={Stealth[round]}, node distance=1.9cm and 2.4cm,
+  every state/.style={draw, rounded rectangle, inner sep=2.5pt,
+                      minimum height=6mm, font=\small},
+  every node/.style={font=\footnotesize}]
+  \node[state, initial, initial text={}] (ap) {Apagado};
+  \node[state, right=of ap]              (en) {Encendido};
+  \node[state, below=2.2cm of $(ap)!0.5!(en)$] (sl) {Sin suministro};
+  \path
+    (ap) edge[bend left=22]  node[above]{$T \ge \theta_i$} (en)
+    (en) edge[bend left=22]  node[above, pos=0.34]{$T < \theta_i - h_i$} (ap)
+    (ap) edge[bend right=10] (sl)
+    (en) edge[bend left=10]  node[right, pos=0.62]{padre cortado} (sl)
+    (sl) edge[bend right=40] node[left, pos=0.45]{padre repuesto} (ap);
+\end{tikzpicture}%
+\shorthandon{<>}
+\caption{Máquina de estados del agente \emph{hogar}. El umbral $\theta_i$ y la
+histéresis $h_i$ son propios de cada agente. La pérdida de suministro del nodo
+del que depende lleva al estado forzado desde cualquiera de los dos estados
+anteriores, con independencia de la temperatura.}
+\label{fig:agente}
+\end{figure}
+
+La Fig.~\ref{fig:agente} resume la máquina de estados resultante. El agente
+enciende cuando la temperatura alcanza su umbral y su nodo tiene suministro, y
+apaga recién cuando la temperatura cae por debajo del umbral menos la
+histéresis, de modo que la transición de encendido a apagado ocurre a una
+temperatura distinta que la inversa. Representar el parque de equipos como una
+población heterogénea de umbrales con histéresis sigue la formulación habitual
+en la literatura de cargas controladas por termostato~\cite{callaway2009}, y
+es también la representación empleada para estimar el comportamiento agregado
+de los equipos de climatización~\cite{lu2012}.
+
+Si el nodo del que depende se desconecta,
+el agente pasa a un estado de apagado forzado hasta que se repone el servicio;
+es ese retorno simultáneo el que produce el pico de reconexión descrito más
+abajo.
+
+Los nodos, por su parte, implementan un acumulador de estrés térmico: un
+transformador no se desconecta en el instante en que cruza el
+\SI{100}{\percent} de su capacidad, sino que acumula estrés de forma
+proporcional al exceso y se enfría si la carga vuelve a bajar; los umbrales
+adoptados corresponden a valores típicos de protección de transformadores
+inmersos en aceite~\cite{ieee57912011}. Al reconectarse, el nodo aplica
+durante quince minutos un factor multiplicativo explícito sobre su carga, que
+representa el pico transitorio por pérdida de diversidad de las cargas
+termostáticas conocido como \emph{cold load pickup}~\cite{ihara1981}; el
+rebote está acotado para no disparar la protección instantánea.
+
+La Tabla~\ref{tab:parametros} reúne los valores de todos los parámetros del
+modelo, de modo que las corridas puedan reproducirse sin leer el código.
+
+\begin{table}[!t]
+\caption{Parámetros del modelo}
+\label{tab:parametros}
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llc}
+\toprule
+Ámbito & Parámetro & Valor \\
+\midrule
+Red      & Reparto de demanda ($\mathrm{escala}$)      & \num{0.50} \\
+         & Factor de potencia (kVA\,$\to$\,MW)          & \num{0.95} \\
+         & Resolución temporal                          & \SI{5}{\minute} \\
+\midrule
+Climatiz. & Equipos por cliente                         & \num{0.90} \\
+         & Potencia efectiva por equipo                 & \SI{1.15}{\kilo\watt} \\
+         & Tope de simultaneidad                        & \SI{85}{\percent} \\
+\midrule
+Protección & Umbral de alerta                           & \num{0.85} \\
+         & Umbral de sobrecarga                         & \num{1.00} \\
+         & Corte instantáneo                            & \num{1.25} \\
+         & Estrés acumulado de disparo                  & \num{0.60} \\
+         & Enfriamiento (oper./alerta/corte)            & \num{0.05}/\num{0.02}/\num{0.08} \\
+\midrule
+Reposición & Tiempo tras un corte                       & U$[60, 180]$\,\si{\minute} \\
+         & Factor de rebote                             & \num{1.20} \\
+         & Duración del rebote                          & \SI{15}{\minute} \\
+\midrule
+Agentes  & Clientes por agente                          & \num{100} \\
+         & Histéresis                                   & U$[1{,}0,\ 2{,}0]$\,\si{\celsius} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+% =====================================================================
+\section{Validación, calibración y verificación}
+\label{sec:validacion}
+% ---------------------------------------------------------------------
+
+\subsection{Validación del agregado de agentes}
+
+El criterio de validación se fijó de antemano: si el modelo de agentes es
+correcto, la suma de las decisiones individuales debe reproducir la regla de
+demanda agregada de la Sección~\ref{sec:modelado}, que es la que se ajustó
+sobre los datos de CAMMESA. Conviene ser preciso sobre qué verifica esta
+prueba y qué no. Los umbrales individuales se sortearon por inversión de esa
+misma regla, de modo que lo que se contrasta es la \emph{consistencia
+micro--macro}: que el muestreo de umbrales, la histéresis y la agregación de
+\num{1967} decisiones discretas devuelvan la curva de la que partieron, en
+lugar de deformarla. No es una validación contra datos independientes~---esa
+es la verificación fuera de muestra de la Sección~\ref{sec:calibracion}---,
+sino la comprobación de que el salto a agentes no introduce sesgo. La descripción del modelo en las secciones
+anteriores sigue el orden que recomienda el protocolo
+\mbox{ODD}~\cite{grimm2010}: primero el propósito y las entidades, luego las
+variables de estado y las escalas, y por último los procesos que se ejecutan
+en cada paso.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig_validacion_agentes_r2.png}
+\caption{Agregado de los \num{1967} agentes frente a la regla de demanda
+agregada, sobre 30 semillas (media $\pm 2\sigma$). (A) Curva estática de \num{20} a
+\SI{44}{\celsius}. (B) Día real del 03/02/2026 con histéresis.}
+\label{fig:validacion}
+\end{figure}
+
+Sobre el día real del 3 de febrero de 2026, con \num{288} pasos de cinco
+minutos y 30 semillas, el agregado alcanza $R^2 = 0{,}9896 \pm 0{,}0033$, con
+una raíz del error cuadrático medio (RMSE) de
+$4{,}74 \pm 0{,}74$\,\si{\mega\watt} sobre un pico de
+\SI{275.0}{\mega\watt}, es decir un \SI{1.7}{\percent}. Sobre la curva
+estática entre \num{20} y \SI{44}{\celsius} el error es de
+$0{,}74 \pm 0{,}23$ puntos porcentuales.
+
+El residuo no se reparte al azar: se concentra entre las 16 y las 20~h, con el
+agregado de agentes por encima de la formulación directa. Es la firma esperada
+de la histéresis, que mantiene equipos encendidos mientras la temperatura
+desciende por la tarde y que una formulación sin memoria no puede reproducir.
+
+\subsection{Coherencia interna}
+
+La misma configuración ($\mathrm{escala} = 0{,}50$,
+$\Delta T = \SI{+3}{\celsius}$) aparece en tres experimentos independientes y
+produce \num{104.2}, \num{103.0} y \num{102.6} cortes barriales: tres
+estimaciones separadas dentro de \num{1.6} puntos.
+
+\subsection{Auditoría del tipo de día}
+
+El procedimiento de carga del período completo trataba inicialmente los
+\num{90} días simulados como hábiles, cuando \num{25} de ellos son fin de
+semana y la demanda base es menor. Corregido el defecto, los cortes del escenario de
+\SI{+3}{\celsius} pasaron de $120{,}3 \pm 20{,}2$ a $104{,}2 \pm 18{,}5$, una
+reducción del \SI{13}{\percent}. En los escenarios de \num{0} y
+\SI{+1.5}{\celsius} la diferencia quedó dentro del ruido, lo que es
+consistente con que los días críticos son todos lunes y martes.
+
+\subsection{Calibración y verificación}
+\label{sec:calibracion}
+
+Para comprobar que la regla de demanda no está sobreajustada al período que la
+originó, se la reestimó sobre un tramo y se la evaluó sobre el otro. Se fijaron
+los puntos de quiebre, que son una decisión estructural, y se reajustaron los
+coeficientes sobre el 1 de febrero--15 de marzo; la verificación se hizo sobre
+el 16 de marzo--2 de mayo, datos que el ajuste nunca vio.
+
+\begin{table}[!t]
+\caption{Ajuste sobre el 1 feb--15 mar, verificado sobre el 16 mar--2 may}
+\label{tab:calibracion}
+\centering
+\begin{tabular}{lccc}
+\toprule
+Tramo & MAE (MW) & MAPE (\%) & $R^2$ \\
+\midrule
+Calibración (1 feb -- 15 mar) & $27{,}6$ & $7{,}3$  & $0{,}711$ \\
+Verificación (16 mar -- 2 may) & $33{,}5$ & $10{,}2$ & $0{,}479$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+El error absoluto medio crece un \SI{21}{\percent} fuera de muestra, de
+\SI{27.6}{\mega\watt} a \SI{33.5}{\mega\watt}, y el error relativo pasa de
+\SI{7.3}{\percent} a \SI{10.2}{\percent}. La caída del $R^2$ es más marcada
+pero menos informativa: el tramo de verificación es otoñal y tiene mucha menos
+varianza que explicar. Las pendientes reajustadas sobre el tramo corto dan
+\SI{1.00}{\percent} y \SI{3.55}{\percent} por grado, frente a
+\SI{1.11}{\percent} y \SI{4.35}{\percent} de la misma reestimación
+sobre el período completo.
+
+Hay que ser explícito sobre el alcance de esta verificación. El tramo de
+abril--mayo alcanza un máximo de \SI{31.3}{\celsius} y solo el
+\SI{0.7}{\percent} de sus muestras superan el segundo quiebre. Lo que queda
+validado fuera de muestra es el perfil horario y el tramo tibio; \textbf{la
+rama caliente, que es la que gobierna todos los resultados de este trabajo, no
+puede verificarse contra datos que el período no contiene}. Esa limitación es la misma que motiva el supuesto
+declarado en la Sección~\ref{sec:conclusiones} sobre las seis jornadas por
+encima de \SI{34}{\celsius}.
+
+
+% =====================================================================
+\section{Resultados}
+\label{sec:resultados}
+% ---------------------------------------------------------------------
+
+Todos los experimentos se ejecutaron mediante BehaviorSpace con \num{30}
+repeticiones por configuración, dado que la incorporación de agentes vuelve
+estocástico al modelo. En total se ejecutaron \num{780} corridas de
+\num{25920} pasos cada una.
+
+\subsection{Escenarios de temperatura}
+
+\begin{table}[!t]
+\caption{Cortes acumulados en los noventa días, por escenario. «Días
+afectados» es la cantidad media de jornadas con al menos un corte por corrida;
+la Tabla~\ref{tab:fechas} desglosa las fechas, incluidas las que solo registran
+cortes en parte de las repeticiones.}
+\label{tab:escenarios}
+\centering
+\begin{tabular}{lccc}
+\toprule
+Escenario & Cortes barriales & Cortes AT/MT & Días afectados \\
+\midrule
+Observado             & $14{,}5 \pm 6{,}6$   & 0 & 3 \\
+$+\SI{1.5}{\celsius}$ & $46{,}4 \pm 10{,}5$  & 0 & 4 \\
+$+\SI{3}{\celsius}$   & $104{,}2 \pm 18{,}5$ & 0 & 7 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La Tabla~\ref{tab:escenarios} resume el resultado principal. Tres grados
+multiplican por siete los cortes barriales. Las subestaciones de alta tensión,
+en cambio, no se desconectan en ninguna de las noventa corridas: los
+transformadores barriales cortan antes y les retiran carga. El fenómeno no
+desaparece al bajar de nivel, se desplaza al escalón donde efectivamente
+ocurre.
+
+\subsection{Fechas críticas}
+
+\begin{table}[!t]
+\caption{Días con cortes recurrentes (media de 30 corridas)}
+\label{tab:fechas}
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Fecha & Observado & $+\SI{1.5}{\celsius}$ & $+\SI{3}{\celsius}$ \\
+\midrule
+03/02 (martes) & $11{,}0$ & $27{,}9$ & $47{,}7$ \\
+10/02 (martes) & $2{,}6$  & $11{,}4$ & $26{,}3$ \\
+02/02 (lunes)  & $0{,}6$  & $5{,}1$  & $16{,}7$ \\
+23/02 (lunes)  & $0{,}3$  & $2{,}1$  & $10{,}2$ \\
+20/02 (viernes)& ---      & ---      & $0{,}9$  \\
+21/02 (sábado) & ---      & ---      & $0{,}7$  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Todo el verano se juega en cuatro días de febrero. El 3 de febrero concentra
+por sí solo entre el \SI{45}{\percent} y el \SI{76}{\percent} de los cortes
+según el escenario. Elevar la temperatura no distribuye el problema: lo
+concentra y lo profundiza.
+
+\subsection{Vulnerabilidad por nodo}
+
+El número de nodos barriales que llegan a desconectarse al menos una vez pasa
+de \num{14} sobre \num{36} en el escenario observado, a \num{16} con
+\SI{+1.5}{\celsius} y a \num{25} con \SI{+3}{\celsius}.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig_vulnerabilidad.png}
+\caption{Mapa de vulnerabilidad barrial en el escenario de
+$+\SI{3}{\celsius}$. El color y el tamaño indican los cortes promedio de cada
+transformador sobre los noventa días; los círculos vacíos son los nodos que no
+se desconectan en ninguna corrida. Los triángulos son las dos subestaciones
+AT/MT del casco urbano.}
+\label{fig:mapa}
+\end{figure}
+
+La Fig.~\ref{fig:mapa} muestra dónde ocurren. La vulnerabilidad no se
+distribuye de forma uniforme ni decae con la distancia a la subestación: se
+concentra en una banda central, sobre los barrios de zona residencial densa
+que cuelgan de \texttt{MT095}, mientras que la periferia y el sector del
+Parque no se desconectan nunca. Los cinco nodos más expuestos acumulan entre
+\num{10.2} y \num{11.1} cortes promedio y los cinco pertenecen a esa zona.
+
+Esa concentración no estaba decidida de antemano. Con un reparto de demanda
+proporcional a la cantidad de clientes y sin perfiles por zona~---la
+alternativa natural, y la que se usó antes de incorporar el nivel
+barrial---, el orden de caída queda fijado con independencia de la
+temperatura y de la hora, de modo que el ranking de vulnerabilidad sería un
+dato de entrada y no un resultado. Con
+perfiles diferenciados por zona y umbrales individuales, en cambio, diez
+barrios distintos llegaron a encabezar la caída a lo largo de treinta
+corridas.
+
+\subsection{Agentes frente a fórmula agregada}
+
+\begin{table}[!t]
+\caption{Modelo de agentes contra fórmula agregada, a $+\SI{3}{\celsius}$}
+\label{tab:agentes}
+\centering
+\begin{tabular}{lcc}
+\toprule
+Formulación & Media & Desvío \\
+\midrule
+Fórmula agregada & $100{,}3$ & $\pm\,2{,}8$  \\
+Agentes          & $102{,}6$ & $\pm\,17{,}8$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La Tabla~\ref{tab:agentes} contiene el resultado metodológicamente más
+relevante del trabajo. Ambas formulaciones predicen prácticamente el mismo
+número esperado de cortes, pero el desvío del modelo de agentes es seis veces
+mayor. La fórmula agregada predice de manera estable unos cien cortes,
+mientras que la simulación con agentes recorre un rango de \num{71} a
+\num{138}.
+
+El desvío de la fórmula agregada no es nulo porque esa formulación solo
+elimina la heterogeneidad entre hogares: el resto del modelo sigue siendo
+estocástico, y en particular el tiempo de reposición de cada nodo se sortea
+entre \num{60} y \SI{180}{\minute} (Tabla~\ref{tab:parametros}), lo que
+cambia cuánta carga encuentra la red al reconectar.
+
+Para una distribuidora que dimensiona infraestructura, la magnitud relevante
+no es la media sino el peor caso plausible. Una formulación agregada subestima
+sistemáticamente la cola de la distribución, y esa es la justificación central
+para haber adoptado un modelo basado en agentes.
+
+\subsection{Análisis de sensibilidad}
+\label{sec:sensibilidad}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig_sensibilidad.png}
+\caption{Barridos de un parámetro por vez, con el resto en el caso base.
+Cada punto es la media de 30 repeticiones y la barra, su desvío estándar.
+(a) Respuesta a la temperatura. (b) Respuesta al reparto de demanda, en escala
+logarítmica; el área sombreada es la banda de $\mathrm{escala}$ discutida en
+esta misma sección.}
+\label{fig:sensibilidad}
+\end{figure}
+
+La Fig.~\ref{fig:sensibilidad} resume los barridos. El parámetro \texttt{escala} representa la fracción de la demanda regional
+publicada por CAMMESA que se asigna a la red modelada, dado que el modelo
+cubre seis subestaciones y la serie corresponde a toda la concesión. Se adoptó
+el valor \num{0.50}, que surge del cociente de clientes
+($\num{196972}/\num{400000}$), frente a un techo de \num{0.61} impuesto por la
+potencia instalada.
+
+Dentro de esa banda declarada los cortes pasan de \num{13} a
+aproximadamente \num{194}: un factor quince, visible en la pendiente del
+panel~(b) sobre un eje logarítmico. El resultado principal es, por lo tanto,
+fuertemente sensible al parámetro peor fundamentado del modelo, lo que se
+declara explícitamente antes que ser objetado.
+
+El umbral de sobrecarga de los transformadores muestra una sensibilidad
+comparable: llevarlo de \num{1.00} a \num{0.90} multiplica los cortes por
+cinco, de \num{14.5} a \num{70.2}, y subirlo a \num{1.10} los reduce a \num{0.5}. Es
+un parámetro de protección y no un grado de libertad del modelo, pero acota
+cuánto dependen los resultados de los valores típicos adoptados.
+
+
+% =====================================================================
+\section{Conclusiones y trabajos futuros}
+\label{sec:conclusiones}
+% ---------------------------------------------------------------------
+
+Correr los noventa días del verano sobre la red real de La Plata deja cuatro
+conclusiones.
+
+La primera es que el margen existe pero es delgado. En el período observado la
+red acumula \num{14.5} cortes barriales, concentrados en tres días. Un
+escenario de \SI{+3}{\celsius} lleva ese número a \num{104.2}: siete veces más,
+sobre la misma infraestructura y la misma regla de demanda medida. No es una
+proyección de crecimiento de la demanda ni de la población; es el mismo verano
+con tres grados más.
+
+La segunda es dónde ocurre el fenómeno. Al incorporar el nivel barrial, las
+seis subestaciones de alta tensión dejan de desconectarse por completo: no
+cortan en ninguna de las noventa corridas, en ninguno de los tres escenarios.
+Los transformadores de barrio cortan antes y les retiran carga. Un modelo que
+se detiene en el dato público disponible ubica la falla en una subestación
+AT/MT, pero ese resultado es un artefacto de no representar el escalón
+inferior. Los apagones documentados de La Plata ocurren en el escalón de media
+a baja tensión, y el modelo los reproduce ahí una vez que ese escalón existe.
+
+La tercera es que el riesgo del verano se concentra en muy pocos días. Cuatro
+jornadas de febrero explican casi todos los cortes, y el 3 de febrero por sí
+solo concentra entre el \SI{45}{\percent} y el \SI{76}{\percent} según el
+escenario. Subir la temperatura no distribuye el problema a lo largo de la
+temporada: profundiza los días que ya eran críticos y suma unos pocos nuevos.
+
+La cuarta es metodológica y es, quizás, la más general. El modelo de agentes y
+la fórmula agregada predicen el mismo número esperado de cortes,
+\num{102.6} contra \num{100.3}, pero con desvíos de \num{17.8} y \num{2.8}
+respectivamente. La contribución del modelado basado en agentes no está en la
+media sino en la varianza: la heterogeneidad de umbrales individuales genera
+una cola que la formulación agregada no puede producir. Para una distribuidora
+que dimensiona infraestructura, el peor caso plausible pesa más que el valor
+esperado, y es justamente lo que una media esconde.
+
+\subsection{Supuestos declarados}
+
+La subdivisión barrial descrita en la Sección~\ref{sec:modelado} es una
+caracterización propia. Mientras que la red de alta y media tensión proviene
+íntegramente del dato oficial, la grilla de \num{36} cuadrantes, la asignación
+de cada barrio a su subestación por cercanía y los perfiles de uso del suelo
+fueron definidos en este trabajo. El modelo barrial no identifica, por lo
+tanto, qué transformador concreto se desconectará, sino cómo se distribuye el
+estrés dentro de la red cuando la demanda deja de repartirse uniformemente.
+
+El parque de climatización se fija en \num{0.90} equipos por cliente, con una
+potencia eléctrica efectiva por equipo tomada del etiquetado local de
+eficiencia energética~\cite{iram62406}. La
+última estadística oficial disponible, la ENGHo 2017--2018~\cite{engho},
+registra un \SI{47.1}{\percent} de tenencia a nivel nacional urbano, de modo
+que el valor adoptado supone un crecimiento del parque y una composición
+socioeconómica particular del casco urbano. Con los valores por defecto este
+parámetro no altera la demanda total en megavatios, dado que el tope de
+simultaneidad del \SI{85}{\percent} no se activa por debajo de los
+\SI{43.7}{\celsius}.
+
+El reparto de demanda es el supuesto más incierto del trabajo y el que más
+pesa sobre el resultado. El valor adoptado, $\mathrm{escala} = 0{,}50$, surge
+del cociente de clientes, mientras que la potencia instalada admitiría hasta
+\num{0.61}. Dentro de esa banda los cortes del escenario observado varían en
+un factor quince (Fig.~\ref{fig:sensibilidad}), de modo que las magnitudes
+absolutas de este trabajo deben leerse como un orden de magnitud y no como una
+predicción puntual; lo que sí es robusto dentro de la banda es la razón entre
+escenarios.
+
+Por último, la rama caliente de la regla de demanda se apoya en muy pocas
+jornadas. En los noventa días del período solo seis superan los
+\SI{34}{\celsius}~---el 2, el 3, el 8, el 10, el 21 y el 23 de febrero, con
+un máximo de \SI{37.8}{\celsius}---, y son esas seis las que sostienen la
+pendiente que gobierna los escenarios de $+\SI{1.5}{\celsius}$ y
+$+\SI{3}{\celsius}$. Es la misma limitación que impide verificarla fuera de
+muestra, según se discutió en la Sección~\ref{sec:calibracion}.
+
+\subsection{Trabajos futuros}
+
+La limitación más urgente es la verificación de la rama caliente. Como se
+indicó en la Sección~\ref{sec:validacion}, apenas el \SI{0.7}{\percent} de las
+muestras del período de verificación supera el segundo punto de quiebre, de
+modo que el tramo que gobierna los escenarios de mayor interés queda
+prácticamente sin contrastar. Extender la serie a uno o más veranos
+completos~--- en particular a episodios de ola de calor~--- permitiría someter
+esa pendiente a una prueba real en lugar de extrapolarla.
+
+En segundo lugar, reemplazar la caracterización barrial propia por la
+topología efectiva de media y baja tensión convertiría el mapa de la
+Fig.~\ref{fig:mapa} en un diagnóstico sobre transformadores
+concretos y no sobre cuadrantes. Con ese dato disponible, la calibración
+natural es contra interrupciones documentadas: la cantidad, la duración y la
+ubicación de los cortes informados permitirían ajustar el umbral de sobrecarga
+y la distribución de umbrales individuales, hoy fijados a partir de valores
+típicos.
+
+Por último, el costo computacional acota el diseño experimental. Las
+\num{30} repeticiones por punto que sostienen los barridos de la
+Fig.~\ref{fig:sensibilidad} bastan para estimar la media, pero son escasas
+para caracterizar la cola de la distribución, que es precisamente donde el
+modelo de agentes aporta información que la formulación agregada no produce.
+Una implementación orientada a ejecución paralela haría accesibles tanto ese
+régimen como un muestreo conjunto del espacio de parámetros, en lugar del
+barrido de un parámetro por vez empleado aquí.
+
+
+% =====================================================================
+\section*{Contribución de los autores}
+% ---------------------------------------------------------------------
+El trabajo se organizó en cuatro líneas: la obtención y el tratamiento de las
+series de demanda y temperatura, junto con la estimación de la regla térmica;
+la construcción de la red a partir del sistema de información geográfica
+oficial y su representación a nivel barrial; la implementación del modelo de
+agentes y de las reglas físicas de los nodos, con su validación; y el diseño
+experimental, el análisis de los resultados y la redacción del manuscrito.
+D.A., E.B., P.G. y M.L. participaron del desarrollo del modelo a lo largo del
+proyecto. Todos los autores discutieron los resultados y revisaron la versión
+final.
+
+
+% =====================================================================
+\bibliographystyle{IEEEtran}
+\bibliography{referencias}
+
+\end{document}

@@ -1,0 +1,274 @@
+% =====================================================================
+%  Bibliografia del trabajo final
+%
+%  ESTADO: 15 referencias. Objetivo 15 a 20; el paper de la catedra tiene 22.
+%  Todas verificadas contra la fuente: titulo, autores, revista, volumen y
+%  paginas. No agregar ninguna sin comprobarla.
+%
+%  Reparto acordado: cada integrante aporta 4 o 5 de su propio tema.
+%    - Matias : modelos de demanda electrica y temperatura, regresion por tramos
+%    - Pedro  : redes de distribucion, datos geograficos, analisis de grafos
+%    - Eze    : [CARGADAS] agentes, transformadores, cold load pickup
+%    - David  : simulacion, NetLogo / BehaviorSpace, planificacion de experimentos
+% =====================================================================
+
+
+% ---------- Fuentes de datos ----------
+
+@misc{cammesaapi,
+  author       = {{CAMMESA}},
+  title        = {Documentaci\'on {API} {Web}. {Compa\~n\'ia} {Administradora}
+                  del {Mercado} {Mayorista} {El\'ectrico} {S.A.}},
+  year         = {2026},
+  howpublished = {\url{https://microfe.cammesa.com/static-content/CammesaWeb/download-manager-files/Api/Documentacion%20API%20Web.pdf}},
+  note         = {Consultado en 2026}
+}
+
+@misc{sigenergia,
+  author       = {{Secretar\'ia de Energ\'ia de la Naci\'on}},
+  title        = {Sistema de {Informaci\'on} {Geogr\'afica} de la {Energ\'ia}},
+  year         = {2026},
+  howpublished = {\url{https://sig.energia.gob.ar/v/}},
+  note         = {Capas de subestaciones y l\'ineas de alta tensi\'on}
+}
+
+@misc{engho,
+  author       = {{INDEC}},
+  title        = {Encuesta Nacional de Gastos de los Hogares 2017--2018:
+                  uso hogare\~no de la energ\'ia},
+  institution  = {Instituto Nacional de Estad\'istica y Censos},
+  address      = {Buenos Aires, Argentina},
+  year         = {2020}
+}
+
+
+% ---------- Modelado fisico y cargas termostaticas ----------
+
+@book{ieee57912011,
+  author    = {{IEEE Power and Energy Society}},
+  title     = {IEEE Std C57.91-2011: IEEE Guide for Loading Mineral-Oil-Immersed
+               Transformers and Step-Voltage Regulators},
+  publisher = {Institute of Electrical and Electronics Engineers},
+  year      = {2011}
+}
+
+@article{ihara1981,
+  author  = {Ihara, S. and Schweppe, F. C.},
+  title   = {Physically Based Modeling of Cold Load Pickup},
+  journal = {IEEE Transactions on Power Apparatus and Systems},
+  volume  = {PAS-100},
+  number  = {9},
+  pages   = {4142--4150},
+  year    = {1981}
+}
+
+@misc{iram62406,
+  author       = {{IRAM}},
+  title        = {Norma {IRAM} 62406:2019: acondicionadores de aire.
+                  Etiquetado de eficiencia energ\'etica y m\'etodos de ensayo},
+  institution  = {Instituto Argentino de Normalizaci\'on y Certificaci\'on},
+  year         = {2019}
+}
+
+@article{callaway2009,
+  author  = {Callaway, Duncan S.},
+  title   = {Tapping the energy storage potential in electric loads to deliver
+             load following and regulation, with application to wind energy},
+  journal = {Energy Conversion and Management},
+  volume  = {50},
+  number  = {5},
+  pages   = {1389--1400},
+  year    = {2009}
+}
+
+
+% ---------- Herramienta y antecedente de la catedra ----------
+
+@misc{wilensky1999,
+  author       = {Wilensky, Uri},
+  title        = {{NetLogo}},
+  institution  = {Center for Connected Learning and Computer-Based Modeling,
+                  Northwestern University},
+  address      = {Evanston, IL},
+  year         = {1999},
+  howpublished = {\url{https://ccl.northwestern.edu/netlogo/}}
+}
+
+@article{maccallini2021,
+  author  = {Maccallini, Lucas and Encinas, Diego and Romero, Fernando},
+  title   = {An Approach to the Modeling and Simulation of Intra-Hospital
+             Diseases},
+  journal = {Journal of Computer Science \& Technology},
+  volume  = {21},
+  number  = {2},
+  pages   = {157--169},
+  year    = {2021},
+  doi     = {10.24215/16666038.21.e14}
+}
+
+
+% ---------- Antecedentes (verificadas) ----------
+
+@article{santagata2017,
+  author  = {Sant\'agata, Daniela M. and Castesana, Paula and
+             R\"ossler, Cristina E. and G\'omez, Dar\'io R.},
+  title   = {Extreme temperature events affecting the electricity distribution
+             system of the metropolitan area of {Buenos Aires} (1971--2013)},
+  journal = {Energy Policy},
+  volume  = {106},
+  pages   = {404--414},
+  year    = {2017}
+}
+
+@article{wang2018,
+  author  = {Wang, Yaoping and Bielicki, Jeffrey M.},
+  title   = {Acclimation and the response of hourly electricity loads to
+             meteorological variables},
+  journal = {Energy},
+  volume  = {142},
+  pages   = {473--485},
+  year    = {2018},
+  doi     = {10.1016/j.energy.2017.10.037}
+}
+
+@article{kinney2005,
+  author  = {Kinney, Ryan and Crucitti, Paolo and Albert, R\'eka and
+             Latora, Vito},
+  title   = {Modeling cascading failures in the {North American} power grid},
+  journal = {The European Physical Journal B},
+  volume  = {46},
+  number  = {1},
+  pages   = {101--107},
+  year    = {2005}
+}
+
+@article{macal2010,
+  author  = {Macal, Charles M. and North, Michael J.},
+  title   = {Tutorial on agent-based modelling and simulation},
+  journal = {Journal of Simulation},
+  volume  = {4},
+  number  = {3},
+  pages   = {151--162},
+  year    = {2010}
+}
+
+@misc{fichera2017,
+  author       = {Fichera, Alberto and Pluchino, Alessandro and Volpe, Rosaria},
+  title        = {A multi-layer agent-based model for the analysis of energy
+                  distribution networks in urban areas},
+  year         = {2017},
+  howpublished = {arXiv:1705.09803}
+}
+
+@misc{semmelmann2025,
+  author       = {Semmelmann, Leo and vom Scheidt, Frederik},
+  title        = {The impact of heatwave-driven air conditioning adoption on
+                  electricity demand: a spatio-temporal case study for {Germany}},
+  year         = {2025},
+  howpublished = {arXiv:2507.13534}
+}
+
+
+% ---------------------------------------------------------------------
+% Modelado de agentes y demanda residencial
+% ---------------------------------------------------------------------
+
+@article{bonabeau2002,
+  author  = {Bonabeau, Eric},
+  title   = {Agent-based modeling: Methods and techniques for simulating
+             human systems},
+  journal = {Proceedings of the National Academy of Sciences},
+  volume  = {99},
+  number  = {suppl. 3},
+  pages   = {7280--7287},
+  year    = {2002}
+}
+
+@article{grimm2010,
+  author  = {Grimm, Volker and Berger, Uta and DeAngelis, Donald L. and
+             Polhill, J. Gary and Giske, Jarl and Railsback, Steven F.},
+  title   = {The {ODD} protocol: A review and first update},
+  journal = {Ecological Modelling},
+  volume  = {221},
+  number  = {23},
+  pages   = {2760--2768},
+  year    = {2010}
+}
+
+@article{widen2010,
+  author  = {Wid\'en, Joakim and W\"ackelg\aa rd, Ewa},
+  title   = {A high-resolution stochastic model of domestic activity
+             patterns and electricity demand},
+  journal = {Applied Energy},
+  volume  = {87},
+  number  = {6},
+  pages   = {1880--1892},
+  year    = {2010}
+}
+
+@article{paatero2006,
+  author  = {Paatero, Jukka V. and Lund, Peter D.},
+  title   = {A model for generating household electricity load profiles},
+  journal = {International Journal of Energy Research},
+  volume  = {30},
+  number  = {5},
+  pages   = {273--290},
+  year    = {2006}
+}
+
+@article{lu2012,
+  author  = {Lu, Ning},
+  title   = {An evaluation of the {HVAC} load potential for providing load
+             balancing service},
+  journal = {IEEE Transactions on Smart Grid},
+  volume  = {3},
+  number  = {3},
+  pages   = {1263--1270},
+  year    = {2012}
+}
+
+% ---------------------------------------------------------------------
+% Topologia de red y vulnerabilidad
+% ---------------------------------------------------------------------
+
+@article{albert2004,
+  author  = {Albert, R\'eka and Albert, Istv\'an and Nakarado, Gary L.},
+  title   = {Structural vulnerability of the {North American} power grid},
+  journal = {Physical Review E},
+  volume  = {69},
+  number  = {2},
+  pages   = {025103(R)},
+  year    = {2004}
+}
+
+@article{pagani2013,
+  author  = {Pagani, Giuliano Andrea and Aiello, Marco},
+  title   = {The {Power Grid} as a complex network: A survey},
+  journal = {Physica A: Statistical Mechanics and its Applications},
+  volume  = {392},
+  number  = {11},
+  pages   = {2688--2700},
+  year    = {2013}
+}
+
+@article{hines2010,
+  author  = {Hines, Paul and Cotilla-Sanchez, Eduardo and Blumsack, Seth},
+  title   = {Do topological models provide good information about
+             electricity infrastructure vulnerability?},
+  journal = {Chaos: An Interdisciplinary Journal of Nonlinear Science},
+  volume  = {20},
+  number  = {3},
+  pages   = {033122},
+  year    = {2010}
+}
+
+@article{mateo2018,
+  author  = {Mateo, Carlos and Prettico, Giuseppe and
+             G\'omez San Rom\'an, Tom\'as and Cossent, Rafael and
+             Gangale, Flavia and Fr\'ias, Pablo and Fulli, Gianluca},
+  title   = {European representative electricity distribution networks},
+  journal = {International Journal of Electrical Power \& Energy Systems},
+  volume  = {99},
+  pages   = {273--280},
+  year    = {2018}
+}

@@ -1,0 +1,10 @@
+# Artefactos de compilacion de LaTeX. El PDF si se versiona.
+*.aux
+*.log
+*.blg
+*.bbl
+*.out
+*.toc
+*.synctex.gz
+*.fls
+*.fdb_latexmk
