@@ -51,7 +51,8 @@ The model is fed with real demand data from the national wholesale market
 operator and with the actual topology published by the national energy
 authority, rather than with synthetic parameters. A piecewise regression over
 25,920 measurements isolates the effect of temperature from that of the hour
-of the day, and identifies a breakpoint at \SI{30.5}{\celsius} above which
+of the day, and identifies a breakpoint at
+\SI[output-decimal-marker={.}]{30.5}{\celsius} above which
 demand grows almost four times faster. Households are modelled as individual
 agents with their own switching threshold and hysteresis; their aggregate
 reproduces the fitted demand rule with $R^2 = 0.9896 \pm 0.0033$ over 30
@@ -170,16 +171,18 @@ con un factor de tres veces el rango intercuartil,
 [\,Q_1 - 3\cdot\mathrm{RIC},\; Q_3 + 3\cdot\mathrm{RIC}\,]
 = [\,33,\; 670\,]\ \si{\mega\watt},
 \end{equation}
-que descarta \num{295} muestras, el \SI{1.14}{\percent} del total. El pico
-legítimo del período fue de \SI{625}{\mega\watt}, de modo que el criterio no
-recorta ninguna ola de calor.
+que descarta \num{181} muestras. El pico legítimo del período fue de
+\SI{625}{\mega\watt}, de modo que el criterio no recorta ninguna ola de calor.
 
-Un episodio no lo detecta ningún filtro automático sobre la serie global: el
-19 de abril hay veinticuatro horas consecutivas de telemetría fallada. Cuando
-la anomalía dura un día entero contamina el propio estadístico que la busca.
-Se identificó comparando cada muestra contra las de su misma hora del día,
-donde el 20 de abril alcanzaba siete desvíos estándar con una temperatura de
-\SI{14}{\celsius}.
+Un episodio no lo detecta ningún filtro automático sobre la serie global:
+entre las 09:45 del 19 de abril y las 10:00 del 20 hay veinticuatro horas
+consecutivas de telemetría fallada. Cuando la anomalía dura un día entero
+contamina el propio estadístico que la busca. Se identificó comparando cada
+muestra contra las de su misma hora del día, donde el 20 de abril alcanzaba
+siete desvíos estándar con una temperatura de \SI{14}{\celsius}. Ese bloque
+aporta otras \num{114} muestras, con lo que el descarte total asciende a
+\num{295}, el \SI{1.14}{\percent} del período; quedan \num{25625}
+observaciones para estimar la regla.
 
 Ningún umbral del procedimiento fue elegido a criterio: todos los cortes
 derivan de los datos. La Fig.~\ref{fig:serie} muestra la serie completa con
@@ -189,8 +192,8 @@ las muestras descartadas señaladas.
 \centering
 \includegraphics[width=\columnwidth]{demandaVStiempo-TemperaturaVStiempo.png}
 \caption{Serie cruda de demanda, con las muestras descartadas en rojo, y
-serie de temperatura. El bloque del 19 de abril corresponde a veinticuatro
-horas consecutivas de telemetría fallada.}
+serie de temperatura. El bloque del 19 al 20 de abril corresponde a
+veinticuatro horas consecutivas de telemetría fallada.}
 \label{fig:serie}
 \end{figure}
 
@@ -242,8 +245,9 @@ donde $x_i$ es la demanda de la muestra $i$ en \si{\mega\watt}, $T_i$ su
 temperatura en \si{\celsius}, $h(i)$ y $d(i)$ su hora y su tipo de día,
 $\alpha_{h,d}$ el nivel propio de cada combinación de ambos, $b_1$ y $b_2$ los
 puntos de quiebre, $a_1$ y $a_2$ las pendientes de cada tramo y
-$\varepsilon_i$ el residuo. El logaritmo es natural, de modo que $a_k$ es la
-variación relativa de demanda por grado en el tramo $k$.
+$\varepsilon_i$ el residuo. El logaritmo es natural, de modo que la variación
+multiplicativa de demanda por grado en el tramo $k$ es $e^{a_k}-1$; todas las
+pendientes que se informan en este trabajo están expresadas de esa forma.
 
 Los puntos de quiebre no se eligieron: los seleccionó el criterio de
 información bayesiano comparando modelos de uno, dos y tres tramos. Resultan
@@ -535,7 +539,7 @@ el 16 de marzo--2 de mayo, datos que el ajuste nunca vio.
 Tramo & MAE (MW) & MAPE (\%) & $R^2$ \\
 \midrule
 Calibración (1 feb -- 15 mar) & $27{,}6$ & $7{,}3$  & $0{,}711$ \\
-Verificación (16 mar -- 2 may) & $33{,}5$ & $10{,}2$ & $0{,}479$ \\
+Verificación (16 mar -- 2 may) & $33{,}5$ & $10{,}2$ & $0{,}478$ \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -545,9 +549,10 @@ El error absoluto medio crece un \SI{21}{\percent} fuera de muestra, de
 \SI{7.3}{\percent} a \SI{10.2}{\percent}. La caída del $R^2$ es más marcada
 pero menos informativa: el tramo de verificación es otoñal y tiene mucha menos
 varianza que explicar. Las pendientes reajustadas sobre el tramo corto dan
-\SI{1.00}{\percent} y \SI{3.55}{\percent} por grado, frente a
-\SI{1.11}{\percent} y \SI{4.35}{\percent} de la misma reestimación
-sobre el período completo.
+\SI{1.00}{\percent} y \SI{3.61}{\percent} por grado, frente a
+\SI{1.14}{\percent} y \SI{4.43}{\percent} del período completo: el perfil
+horario se sostiene y la rama caliente se aplana, que es lo esperable al
+ajustarla sobre un tramo con menos días calurosos.
 
 Hay que ser explícito sobre el alcance de esta verificación. El tramo de
 abril--mayo alcanza un máximo de \SI{31.3}{\celsius} y solo el

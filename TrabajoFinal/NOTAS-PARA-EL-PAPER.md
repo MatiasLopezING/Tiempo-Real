@@ -15,7 +15,7 @@ Si un número de este archivo contradice a otro del repo, manda este.
 |---|---|---|
 | Muestras crudas | 25.920 (5 min, 91 días) | `analisis/data/demanda_la_plata_2026_con_temperatura.csv` |
 | Período | 2026-02-01 a 2026-05-02 | ídem |
-| Descartadas | 295 (1,14 %) | notebook, criterio de Tukey con 3·RIC |
+| Descartadas | 295 (1,14 %) | 181 por Tukey 3·RIC + 114 del bloque 19/04 09:45 – 20/04 10:00 |
 | Límites de Tukey | [33, 670] MW | notebook |
 | Temperatura | 7,3 a 37,8 °C, media 21,2 | verificado sobre el CSV |
 | Días hábiles / fin de semana | **65 / 26** (29 % finde) | verificado sobre el CSV |
@@ -29,6 +29,25 @@ Si un número de este archivo contradice a otro del repo, manda este.
 | Pendiente caliente | +4,43 %/°C |
 | R² | 0,650 (contra 0,510 de solo hora) |
 | MAE | 28,6 MW |
+
+> **Las pendientes se informan siempre como `exp(a) − 1`**, es decir la
+> variación multiplicativa de demanda por grado, que es lo que imprime el
+> notebook. Los coeficientes crudos del ajuste sobre `log(demanda)` son
+> +1,13 y +4,34 %/°C: **la misma cosa en otra parametrización**, no otro
+> resultado. Si en algún lado aparecen 1,11 y 4,35 son esos coeficientes
+> crudos bajo una variante de la limpieza que descarta los días 19 y 20 de
+> abril completos en lugar de la ventana horaria. No mezclar las dos formas
+> en el mismo texto.
+
+| Calibración / verificación | Valor |
+|---|---|
+| Pendientes sobre 1 feb – 15 mar | +1,00 y +3,61 %/°C (`exp(a)−1`) |
+| MAE / MAPE / R² calibración | 27,6 MW · 7,3 % · 0,711 |
+| MAE / MAPE / R² verificación | 33,5 MW · 10,2 % · 0,478 |
+| Tmax del tramo de verificación | 31,3 °C |
+| Muestras de verificación sobre el 2.º quiebre | 0,74 % |
+
+Reproducible con `analisis/verificacion_calibracion.py`.
 
 ### La red (Pedro)
 
